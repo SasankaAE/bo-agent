@@ -38,7 +38,17 @@ export function BudgetMetaForm({
       </label>
       <label className="space-y-2 text-sm">
         <Label htmlFor="currency">Currency</Label>
-        <Input id="currency" name="currency" defaultValue={budget.currency} maxLength={3} />
+        <Input
+          id="currency"
+          name="currency"
+          defaultValue={budget.currency}
+          minLength={3}
+          maxLength={3}
+          pattern="[A-Za-z]{3}"
+          title="Any 3-letter currency code"
+          required
+        />
+        <span className="text-muted-foreground">Any 3-letter code. There is no currency list.</span>
       </label>
       <div className="sm:col-span-2">
         <Button type="submit" disabled={pending}>

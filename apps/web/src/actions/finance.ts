@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  budgetInputMessage,
   budgetInputSchema,
   budgetLineInputSchema,
   canInvite,
@@ -92,7 +93,7 @@ export async function createBudget(_prev: ActionResult<{ id: string }> | undefin
     periodEnd: text(formData.get("periodEnd")),
     currency: text(formData.get("currency")) || "USD",
   });
-  if (!parsed.success) return { ok: false as const, error: "Check the budget name, dates, and currency." };
+  if (!parsed.success) return { ok: false as const, error: budgetInputMessage(parsed.error) };
 
   const supabase = await createClient();
   const created = await supabase
@@ -137,7 +138,7 @@ export async function updateBudget(
     periodEnd: text(formData.get("periodEnd")),
     currency: text(formData.get("currency")) || "USD",
   });
-  if (!parsed.success) return { ok: false, error: "Check the budget name, dates, and currency." };
+  if (!parsed.success) return { ok: false, error: budgetInputMessage(parsed.error) };
 
   const supabase = await createClient();
   const updated = await supabase

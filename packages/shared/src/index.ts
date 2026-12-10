@@ -1,4 +1,5 @@
 export {
+  budgetInputMessage,
   budgetInputSchema,
   budgetLineInputSchema,
   csvRowInputSchema,
