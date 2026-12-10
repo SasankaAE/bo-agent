@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./import": "./src/import-transactions.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit --pretty false"
   },
   "dependencies": {
+    "@bo/shared": "workspace:*",
     "@supabase/supabase-js": "^2.86.0"
   },
   "devDependencies": {

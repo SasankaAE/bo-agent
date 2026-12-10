@@ -30,6 +30,36 @@ Day 1 does not send mail. An owner or admin inserts a pending row. The inviter s
 
 The last-owner guard does not run when Postgres is already cascading a delete from `tenants`. A direct delete of the sole owner still fails. Category audit rows are not written during that cascade.
 
+## 2026-12-10 — Product tables were not in 0001
+
+Day 1 `categories` stays as the small RLS fixture table. Budgets, budget lines, transactions, and category memory were added in `0005_budgets_transactions.sql`. Category on a transaction or budget line is free text, not a foreign key to `categories`, so an import does not have to create a category row first.
+
+## Money and percents
+
+Stored `amount_cents` is signed: negative is spend, positive is income or a refund. Variance “actual” is net spend, the negation of the sum. Percents are integers, rounded half up with integer arithmetic. `near` means at least 90% used and not already over. `toCents` rejects zero and more than two decimal places. Budget lines may be zero cents; the editor treats `0` and `0.00` as zero before calling `toCents`.
+
+## Reallocation and forecast
+
+`suggestReallocation` runs only after 70% of the period has elapsed. It pulls from unlocked categories under 60% used, down to `max(minimumCents, actual spend)`, and gives that amount to unlocked over-budget categories. The total of budgeted amounts does not change. `forecastMonthEnd` is a run-rate from the caller-supplied `today`. A day before the period starts forecasts zero. Finance functions do not read the clock.
+
+## Import dedupe and audit
+
+The unique key is `(tenant_id, dedupe_hash)`. The hash is SHA-256 of `occurred_on|normalized description|amount_cents|currency`, recomputed on the server. The importer selects existing hashes in batches of 500 and inserts the rest. A unique-violation race is counted as a duplicate. That is the same outcome as `on conflict do nothing` without relying on an upsert that would rewrite an existing row. One `record_audit` row stores inserted, duplicate, and error counts only.
+
+`record_audit` is the only insert path for `audit_log`. Authenticated users can select it. The function checks owner, admin, or member, then writes through a security-definer helper.
+
+## Category memory
+
+`category_memory.embedding` is `jsonb` and stays null until a later day adds vectors. Changing a category sets `category_source` to `user` and upserts memory on `(tenant_id, description)` using the lowercased description. Uncategorized transactions are omitted from variance and spend charts.
+
+## Dashboard clock
+
+The dashboard passes the server’s current UTC date into the pure finance functions. Budget and date range live in the URL. Charts receive already computed numbers. Display values divide cents by 100 only inside the chart component.
+
+## Seed and browser smoke
+
+`pnpm seed` exits unless `ALLOW_DEMO_SEED=true`, and it also exits when `SEED_ENV` or `VERCEL_ENV` is `production`. It uses the service role only to confirm the demo user, then writes the budget and transactions with that user’s session so RLS applies. The Playwright smoke test is not part of CI. It skips unless `E2E_EMAIL` and `E2E_PASSWORD` are set.
+
 ## Leaked-password protection
 
 After the migration, the Supabase security advisor reported no critical findings. It reported one warning: leaked-password protection is disabled. That is an Auth setting in the project dashboard (HaveIBeenPwned), not a schema change, so it is left for the project owner to enable.
