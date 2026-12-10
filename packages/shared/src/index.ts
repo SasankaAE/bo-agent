@@ -1,3 +1,39 @@
+export {
+  budgetInputSchema,
+  budgetLineInputSchema,
+  csvRowInputSchema,
+  defaultCategories,
+  importResultSchema,
+  transactionInputSchema,
+  type ActionResult,
+  type BudgetInput,
+  type ImportError,
+  type BudgetLineInput,
+  type CsvRowInput,
+  type DefaultCategory,
+  type ImportResult,
+  type TransactionInput,
+} from "./domain";
+export { errorsToCsv, normalizeCsvRecords, type CsvDateFormat, type CsvMapping, type NormalizedImportRow } from "./csv";
+export { fromCents, sanitizeText, toCents } from "./money";
+export {
+  computeVariance,
+  dedupeHash,
+  forecastMonthEnd,
+  inclusiveDays,
+  monthlyTrend,
+  spendByCategory,
+  suggestReallocation,
+  type BudgetLineAmount,
+  type CategoryVariance,
+  type DateRange,
+  type LedgerTransaction,
+  type Reallocation,
+  type ReallocationOptions,
+  type TrendPoint,
+  type VarianceStatus,
+} from "./finance/index";
+
 import { z } from "zod";
 
 export const memberRoles = ["owner", "admin", "member", "viewer"] as const;

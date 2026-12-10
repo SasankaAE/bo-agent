@@ -4,6 +4,9 @@ node_modules
 dist
 coverage
 .vercel
+playwright-report
+test-results
+blob-report
 .env
 .env.local
 .env.*.local

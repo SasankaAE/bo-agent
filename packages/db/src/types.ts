@@ -327,6 +327,147 @@ export type Database = {
           },
         ];
       };
+      budgets: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          name: string;
+          period_end: string;
+          period_start: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          name: string;
+          period_end: string;
+          period_start: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          name?: string;
+          period_end?: string;
+          period_start?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      budget_lines: {
+        Row: {
+          amount_cents: number;
+          budget_id: string;
+          category: string;
+          created_at: string;
+          id: string;
+          locked: boolean;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          amount_cents: number;
+          budget_id: string;
+          category: string;
+          created_at?: string;
+          id?: string;
+          locked?: boolean;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount_cents?: number;
+          budget_id?: string;
+          category?: string;
+          created_at?: string;
+          id?: string;
+          locked?: boolean;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      category_memory: {
+        Row: {
+          category: string;
+          created_at: string;
+          description: string;
+          embedding: Json | null;
+          id: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          category: string;
+          created_at?: string;
+          description: string;
+          embedding?: Json | null;
+          id?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          description?: string;
+          embedding?: Json | null;
+          id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      transactions: {
+        Row: {
+          amount_cents: number;
+          category: string | null;
+          category_source: string | null;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          dedupe_hash: string;
+          description: string;
+          id: string;
+          occurred_on: string;
+          tenant_id: string;
+        };
+        Insert: {
+          amount_cents: number;
+          category?: string | null;
+          category_source?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          dedupe_hash: string;
+          description: string;
+          id?: string;
+          occurred_on: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount_cents?: number;
+          category?: string | null;
+          category_source?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          dedupe_hash?: string;
+          description?: string;
+          id?: string;
+          occurred_on?: string;
+          tenant_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -335,6 +476,16 @@ export type Database = {
       accept_invite: { Args: { invite_id: string }; Returns: string };
       create_tenant: { Args: { tenant_name: string }; Returns: string };
       revoke_invite: { Args: { invite_id: string }; Returns: undefined };
+      record_audit: {
+        Args: {
+          p_action: string;
+          p_entity: string;
+          p_entity_id: string;
+          p_metadata: Json;
+          p_tenant: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;

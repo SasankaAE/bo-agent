@@ -27,7 +27,9 @@ Apply `supabase/migrations` to the dev project before signing up. The migrations
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm test` — unit tests
-- `pnpm test:rls` — RLS integration tests against the dev Supabase project
+- `pnpm test:rls` — RLS and import isolation tests against the dev Supabase project
+- `pnpm seed` — demo tenant. Requires `ALLOW_DEMO_SEED=true` and refuses `SEED_ENV=production`
+- `pnpm e2e` — Playwright smoke test. Skips unless `E2E_EMAIL` and `E2E_PASSWORD` are set
 
 ## Vercel
 

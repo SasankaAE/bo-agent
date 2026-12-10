@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AppShell, type ShellMembership } from "@/components/app-shell";
+import { Toaster } from "@/components/toast";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, TenantAccessError } from "@/lib/tenant";
 import { relatedName } from "@/lib/utils";
@@ -39,6 +40,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   return (
     <AppShell email={user.email ?? "Signed in"} activeTenantId={activeTenantId} memberships={memberships}>
       {children}
+      <Toaster />
     </AppShell>
   );
 }
