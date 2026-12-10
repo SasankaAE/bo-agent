@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  budgetInputMessage,
+  budgetInputSchema,
   canInvite,
   canWrite,
   inviteSchema,
@@ -32,6 +34,45 @@ describe("schemas", () => {
     expect(nextPathSchema.safeParse("//evil.example").success).toBe(false);
     expect(safeNextPath("https://evil.example")).toBe("/app");
     expect(safeNextPath("/invite/abc")).toBe("/invite/abc");
+  });
+
+  it("accepts any 3-letter currency and rejects a bad date range", () => {
+    expect(
+      budgetInputSchema.parse({
+        name: "Home",
+        periodStart: "2026-01-01",
+        periodEnd: "2026-12-31",
+        currency: " lkr ",
+      }).currency,
+    ).toBe("LKR");
+    const reversed = budgetInputSchema.safeParse({
+      name: "Home",
+      periodStart: "2026-12-31",
+      periodEnd: "2026-01-01",
+      currency: "EUR",
+    });
+    expect(reversed.success).toBe(false);
+    if (!reversed.success) {
+      expect(budgetInputMessage(reversed.error)).toBe("The end date must be on or after the start date.");
+    }
+    const impossible = budgetInputSchema.safeParse({
+      name: "Home",
+      periodStart: "2026-02-31",
+      periodEnd: "2026-03-01",
+      currency: "EUR",
+    });
+    expect(impossible.success).toBe(false);
+    if (!impossible.success) {
+      expect(budgetInputMessage(impossible.error)).toBe("Enter a real start and end date.");
+    }
+    expect(
+      budgetInputSchema.safeParse({
+        name: "Home",
+        periodStart: "2026-01-01",
+        periodEnd: "2026-01-31",
+        currency: "US",
+      }).success,
+    ).toBe(false);
   });
 
   it("lets viewers read and blocks them from inviting", () => {

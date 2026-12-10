@@ -34,6 +34,10 @@ The last-owner guard does not run when Postgres is already cascading a delete fr
 
 Day 1 `categories` stays as the small RLS fixture table. Budgets, budget lines, transactions, and category memory were added in `0005_budgets_transactions.sql`. Category on a transaction or budget line is free text, not a foreign key to `categories`, so an import does not have to create a category row first.
 
+## Budget currency
+
+A budget currency is any three letters, uppercased on save. There is no allowlist and no numeric range. `USD` is only the default when the field is left blank. The name is 1–80 characters, and the end date must be a real date on or after the start.
+
 ## Money and percents
 
 Stored `amount_cents` is signed: negative is spend, positive is income or a refund. Variance “actual” is net spend, the negation of the sum. Percents are integers, rounded half up with integer arithmetic. `near` means at least 90% used and not already over. `toCents` rejects zero and more than two decimal places. Budget lines may be zero cents; the editor treats `0` and `0.00` as zero before calling `toCents`.
