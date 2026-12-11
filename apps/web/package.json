@@ -9,13 +9,18 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.0",
+    "@ai-sdk/react": "^3.0.0",
+    "@bo/agents": "workspace:*",
     "@bo/db": "workspace:*",
     "@bo/shared": "workspace:*",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.86.0",
+    "ai": "^6.0.0",
     "class-variance-authority": "^0.7.1",
+    "inngest": "^3.0.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.555.0",
     "next": "^15.5.7",

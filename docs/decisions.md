@@ -34,6 +34,16 @@ The last-owner guard does not run when Postgres is already cascading a delete fr
 
 Day 1 `categories` stays as the small RLS fixture table. Budgets, budget lines, transactions, and category memory were added in `0005_budgets_transactions.sql`. Category on a transaction or budget line is free text, not a foreign key to `categories`, so an import does not have to create a category row first.
 
+## 2026-12-11 — Agent layer
+
+Migration numbers continue at `0006` and `0007`. The Day 3 prompt referred to `0003` and `0004`, which already exist for tenant deletion and audit skipping.
+
+The installed AI SDK is v6. Structured model output uses `generateText` with `output.object`. Chat uses `streamText`, `stepCountIs(8)`, and `toUIMessageStreamResponse`. The default Claude model is `claude-sonnet-5-5`. Embeddings use OpenAI `text-embedding-3-small` (1536 dimensions) because Anthropic has no embeddings endpoint. `generateObject` from older SDK docs is not used.
+
+Agents never update budget lines. `propose_budget_change` inserts a pending `action_proposals` row whose before and after amounts are read from the database, and the database constraint keeps the two-line total unchanged. `record_agent_audit` writes `actor_type = 'agent'` for a signed-in member. Scheduled jobs use the service role only through `adminDb(tenantId)`, which rejects a missing tenant id and filters every query by that id. Listing active tenant ids for the Monday fan-out is the one unscoped read, and it returns ids only.
+
+`recordUsage` logs token counts and the tenant id. Pricing is left for a later day. Category memory embeddings are `extensions.vector(1536)`. `match_category_memory` is security invoker and filters on `tenant_id`, so RLS still applies.
+
 ## Budget currency
 
 A budget currency is any three letters, uppercased on save. There is no allowlist and no numeric range. `USD` is only the default when the field is left blank. The name is 1–80 characters, and the end date must be a real date on or after the start.

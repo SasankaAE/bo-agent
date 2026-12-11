@@ -7,7 +7,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["packages/shared/**/*.test.ts", "apps/web/**/*.test.ts"],
+          include: ["packages/shared/**/*.test.ts", "packages/agents/**/*.test.ts", "apps/web/**/*.test.ts"],
         },
       },
       {
