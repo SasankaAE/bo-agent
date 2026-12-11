@@ -69,6 +69,14 @@ export default async function DashboardPage({
   const forecast = forecastMonthEnd(ledger, today, { start: from, end: to }).reduce((sum, row) => sum + row.forecastCents, 0);
   const trend = monthlyTrend(ledger, 6, to);
   const spend = spendByCategory(ledger, { start: from, end: to });
+  const { data: insights } = await supabase
+    .from("agent_runs")
+    .select("summary, created_at")
+    .eq("tenant_id", context.tenantId)
+    .eq("kind", "analyst")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const insight = insights?.[0];
   const empty = (transactions ?? []).length === 0 && (budgets ?? []).length === 0;
   const elapsed = inclusiveDays(from, today > to ? to : today) ?? 0;
   const period = inclusiveDays(from, to) ?? 0;
@@ -106,6 +114,14 @@ export default async function DashboardPage({
           </Button>
         </form>
       </div>
+
+      {insight?.summary ? (
+        <Card>
+          <h2 className="text-lg font-medium">Latest weekly insight</h2>
+          <p className="mt-2 text-sm">{insight.summary}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{insight.created_at.slice(0, 10)}</p>
+        </Card>
+      ) : null}
 
       {empty ? (
         <Card>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { defaultCategories, sanitizeText } from "@bo/shared";
+import { autoCategorize } from "@/actions/finance";
 import { guardTenantPage } from "@/actions/tenant";
 import { TransactionTable } from "@/components/transaction-table";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,14 @@ export default async function TransactionsPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">Transactions</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">Transactions</h1>
+        <form action={autoCategorize}>
+          <Button type="submit" variant="outline">
+            Auto-categorize
+          </Button>
+        </form>
+      </div>
       <form className="grid gap-3 sm:grid-cols-4" method="get">
         <label className="text-sm">
           From

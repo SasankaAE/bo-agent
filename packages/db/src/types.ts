@@ -401,7 +401,7 @@ export type Database = {
           category: string;
           created_at: string;
           description: string;
-          embedding: Json | null;
+          embedding: string | null;
           id: string;
           tenant_id: string;
           updated_at: string;
@@ -410,7 +410,7 @@ export type Database = {
           category: string;
           created_at?: string;
           description: string;
-          embedding?: Json | null;
+          embedding?: string | null;
           id?: string;
           tenant_id: string;
           updated_at?: string;
@@ -419,7 +419,7 @@ export type Database = {
           category?: string;
           created_at?: string;
           description?: string;
-          embedding?: Json | null;
+          embedding?: string | null;
           id?: string;
           tenant_id?: string;
           updated_at?: string;
@@ -468,6 +468,83 @@ export type Database = {
         };
         Relationships: [];
       };
+      agent_runs: {
+        Row: {
+          created_at: string;
+          id: string;
+          input_tokens: number;
+          kind: string;
+          output_tokens: number;
+          summary: string;
+          tenant_id: string;
+          user_id: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          input_tokens?: number;
+          kind: string;
+          output_tokens?: number;
+          summary?: string;
+          tenant_id: string;
+          user_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          input_tokens?: number;
+          kind?: string;
+          output_tokens?: number;
+          summary?: string;
+          tenant_id?: string;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
+      agent_messages: {
+        Row: { content: string; created_at: string; id: string; role: string; run_id: string; tenant_id: string };
+        Insert: { content: string; created_at?: string; id?: string; role: string; run_id: string; tenant_id: string };
+        Update: { content?: string; created_at?: string; id?: string; role?: string; run_id?: string; tenant_id?: string };
+        Relationships: [];
+      };
+      action_proposals: {
+        Row: {
+          amount_cents: number;
+          budget_id: string;
+          created_at: string;
+          from_after: number;
+          from_before: number;
+          from_category: string;
+          id: string;
+          reason: string;
+          status: string;
+          tenant_id: string;
+          to_after: number;
+          to_before: number;
+          to_category: string;
+        };
+        Insert: {
+          amount_cents: number;
+          budget_id: string;
+          created_at?: string;
+          from_after: number;
+          from_before: number;
+          from_category: string;
+          id?: string;
+          reason: string;
+          status?: string;
+          tenant_id: string;
+          to_after: number;
+          to_before: number;
+          to_category: string;
+        };
+        Update: {
+          amount_cents?: number;
+          budget_id?: string;
+          status?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -476,6 +553,20 @@ export type Database = {
       accept_invite: { Args: { invite_id: string }; Returns: string };
       create_tenant: { Args: { tenant_name: string }; Returns: string };
       revoke_invite: { Args: { invite_id: string }; Returns: undefined };
+      match_category_memory: {
+        Args: { _embedding: string; _limit: number; _tenant: string };
+        Returns: { category: string; description: string; distance: number }[];
+      };
+      record_agent_audit: {
+        Args: {
+          p_action: string;
+          p_entity: string;
+          p_entity_id: string;
+          p_metadata: Json;
+          p_tenant: string;
+        };
+        Returns: undefined;
+      };
       record_audit: {
         Args: {
           p_action: string;

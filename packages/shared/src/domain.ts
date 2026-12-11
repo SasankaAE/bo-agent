@@ -60,7 +60,7 @@ export const transactionInputSchema = z.object({
   amountCents: centsSchema.refine((value) => value !== 0, "Amount cannot be zero"),
   currency: currencySchema.default("USD"),
   category: categorySchema.nullable().default(null),
-  categorySource: z.enum(["import", "user"]).nullable().default(null),
+  categorySource: z.enum(["import", "user", "agent"]).nullable().default(null),
 });
 
 export const csvRowInputSchema = z.object({

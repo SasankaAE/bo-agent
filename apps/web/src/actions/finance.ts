@@ -12,7 +12,9 @@ import {
   type ActionResult,
   type ImportResult,
 } from "@bo/shared";
+import { categorizeTransactions, completeObject, embedText, supabaseAgentStore } from "@bo/agents";
 import { importTransactions } from "@bo/db/import";
+import { inngest } from "@/inngest/client";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/tenant";
 
@@ -53,7 +55,7 @@ export async function importCsvTransactions(input: {
     description: string;
     amountCents: number;
     category: string | null;
-    categorySource: "import" | null;
+    categorySource: "import" | "user" | "agent" | null;
   }[];
 }): Promise<ActionResult<ImportResult>> {
   const access = await writer();
@@ -78,6 +80,12 @@ export async function importCsvTransactions(input: {
     });
     revalidatePath("/app");
     revalidatePath("/app/transactions");
+    if (process.env.INNGEST_EVENT_KEY && result.inserted > 0) {
+      await inngest.send({
+        name: "budget/categorize.requested",
+        data: { tenantId: access.context.tenantId, key: `import-${access.context.tenantId}-${result.inserted}` },
+      });
+    }
     return { ok: true, data: result };
   } catch {
     return { ok: false, error: "The import could not be saved." };
@@ -274,15 +282,31 @@ export async function setTransactionCategory(input: {
   if (updated.error) return { ok: false, error: "Could not update the category." };
 
   for (const row of rows.data) {
+    const description = row.description.toLowerCase();
     await supabase.from("category_memory").upsert(
       {
         tenant_id: access.context.tenantId,
-        description: row.description.toLowerCase(),
+        description,
         category: category.data,
         embedding: null,
       },
       { onConflict: "tenant_id,description" },
     );
+    try {
+      const vector = await embedText(description);
+      await supabase
+        .from("category_memory")
+        .update({ embedding: `[${vector.join(",")}]` })
+        .eq("tenant_id", access.context.tenantId)
+        .eq("description", description);
+    } catch {
+      if (process.env.INNGEST_EVENT_KEY) {
+        await inngest.send({
+          name: "budget/embeddings.requested",
+          data: { tenantId: access.context.tenantId, key: `embed-${access.context.tenantId}` },
+        });
+      }
+    }
   }
   await audit(supabase, access.context.tenantId, "update", "transactions", "", {
     count: rows.data.length,
@@ -290,4 +314,19 @@ export async function setTransactionCategory(input: {
   revalidatePath("/app/transactions");
   revalidatePath("/app");
   return { ok: true, data: { updated: rows.data.length } };
+}
+
+export async function autoCategorize(): Promise<void> {
+  const access = await writer();
+  if (!access.ok) return;
+  const supabase = await createClient();
+  await categorizeTransactions({
+    tenantId: access.context.tenantId,
+    userId: access.context.user.id,
+    role: access.context.role,
+    today: new Date().toISOString().slice(0, 10),
+    db: supabaseAgentStore(supabase, access.context.tenantId, access.context.user.id),
+    completeObject,
+  });
+  revalidatePath("/app/transactions");
 }
