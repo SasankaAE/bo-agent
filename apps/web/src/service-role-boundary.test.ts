@@ -17,13 +17,19 @@ function filesIn(dir: string): string[] {
 }
 
 describe("request path boundary", () => {
-  it("does not reference the service role key in the web app", () => {
-    const files = filesIn(join(process.cwd(), "apps/web/src"));
+  it("does not reference the service role key in request paths", () => {
+    const files = filesIn(join(process.cwd(), "apps/web/src")).filter((file) => !file.includes(`${join("src", "inngest")}`));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const source = readFileSync(file, "utf8");
       expect(source, file).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
       expect(source, file).not.toContain("service_role");
     }
+  });
+
+  it("keeps the service role inside the background admin helper", () => {
+    const background = filesIn(join(process.cwd(), "apps/web/src/inngest"));
+    const withKey = background.filter((file) => readFileSync(file, "utf8").includes("SUPABASE_SERVICE_ROLE_KEY"));
+    expect(withKey.map((file) => file.split(/[/\\]/).pop())).toEqual(["admin-db.ts"]);
   });
 });

@@ -32,6 +32,8 @@ export function AppShell({
             <Link href="/app/budgets">Budgets</Link>
             <Link href="/app/transactions">Transactions</Link>
             <Link href="/app/import">Import</Link>
+            <Link href="/app/chat">Analyst</Link>
+            <Link href="/app/proposals">Proposals</Link>
           </nav>
           {memberships.length > 0 ? (
             <form action={switchWorkspace} className="flex items-center gap-2">
