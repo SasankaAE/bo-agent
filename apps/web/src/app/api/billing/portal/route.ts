@@ -24,7 +24,7 @@ export async function GET() {
       return NextResponse.json({ code: "NOT_FOUND", message: "This workspace has no billing profile yet." }, { status: 404 });
     }
     const session = await dodoClient().customers.customerPortal.create(customerId, {
-      return_url: process.env.DODO_PAYMENTS_RETURN_URL || undefined,
+      return_url: process.env["DODO_PAYMENTS_RETURN_URL"]?.trim() || undefined,
     });
     return NextResponse.redirect(session.link);
   } catch (error) {
@@ -33,7 +33,8 @@ export async function GET() {
       return NextResponse.json({ code: status === 401 ? "UNAUTHENTICATED" : "FORBIDDEN", message: "Sign in required." }, { status });
     }
     if (error instanceof AppError) {
-      return NextResponse.json({ code: error.code, message: error.message, upgradeUrl: "/app/settings/billing" }, { status: 403 });
+      const status = error.code === "PROVIDER_ERROR" ? 502 : error.code === "NOT_FOUND" ? 404 : 403;
+      return NextResponse.json({ code: error.code, message: error.message, upgradeUrl: "/app/settings/billing" }, { status });
     }
     return NextResponse.json({ code: "PROVIDER_ERROR", message: "Billing could not be opened." }, { status: 502 });
   }

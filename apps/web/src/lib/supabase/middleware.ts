@@ -13,6 +13,11 @@ function redirectWithCookies(url: URL, source: NextResponse) {
 }
 
 export async function updateSession(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path.startsWith("/api/webhook/") || path.startsWith("/api/inngest")) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
   const env = getPublicEnv();
 
@@ -41,7 +46,6 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   const needsAuth = path.startsWith("/app") || path.startsWith("/invite");
 
   if (!user && needsAuth) {
