@@ -16,6 +16,7 @@ export type Database = {
         Row: {
           action: string;
           actor_id: string | null;
+          actor_type: string;
           created_at: string;
           entity: string;
           entity_id: string | null;
@@ -26,6 +27,7 @@ export type Database = {
         Insert: {
           action: string;
           actor_id?: string | null;
+          actor_type?: string;
           created_at?: string;
           entity: string;
           entity_id?: string | null;
@@ -221,6 +223,10 @@ export type Database = {
       subscriptions: {
         Row: {
           created_at: string;
+          current_period_end: string | null;
+          dodo_customer_id: string | null;
+          dodo_subscription_id: string | null;
+          grace_until: string | null;
           plan: string;
           status: string;
           tenant_id: string;
@@ -228,6 +234,10 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          current_period_end?: string | null;
+          dodo_customer_id?: string | null;
+          dodo_subscription_id?: string | null;
+          grace_until?: string | null;
           plan?: string;
           status?: string;
           tenant_id: string;
@@ -235,6 +245,10 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          current_period_end?: string | null;
+          dodo_customer_id?: string | null;
+          dodo_subscription_id?: string | null;
+          grace_until?: string | null;
           plan?: string;
           status?: string;
           tenant_id?: string;
@@ -287,28 +301,43 @@ export type Database = {
           actor_id: string | null;
           created_at: string;
           id: number;
+          input_tokens: number;
+          kind: string;
           metadata: Json;
+          model: string;
           name: string;
+          output_tokens: number;
           quantity: number;
           tenant_id: string;
+          user_id: string | null;
         };
         Insert: {
           actor_id?: string | null;
           created_at?: string;
           id?: never;
+          input_tokens?: number;
+          kind?: string;
           metadata?: Json;
+          model?: string;
           name: string;
+          output_tokens?: number;
           quantity?: number;
           tenant_id: string;
+          user_id?: string | null;
         };
         Update: {
           actor_id?: string | null;
           created_at?: string;
           id?: never;
+          input_tokens?: number;
+          kind?: string;
           metadata?: Json;
+          model?: string;
           name?: string;
+          output_tokens?: number;
           quantity?: number;
           tenant_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
@@ -512,6 +541,8 @@ export type Database = {
           amount_cents: number;
           budget_id: string;
           created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
           from_after: number;
           from_before: number;
           from_category: string;
@@ -527,6 +558,8 @@ export type Database = {
           amount_cents: number;
           budget_id: string;
           created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
           from_after: number;
           from_before: number;
           from_category: string;
@@ -541,8 +574,16 @@ export type Database = {
         Update: {
           amount_cents?: number;
           budget_id?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
           status?: string;
         };
+        Relationships: [];
+      };
+      processed_webhooks: {
+        Row: { received_at: string; type: string; webhook_id: string };
+        Insert: { received_at?: string; type: string; webhook_id: string };
+        Update: { received_at?: string; type?: string; webhook_id?: string };
         Relationships: [];
       };
     };
@@ -551,6 +592,17 @@ export type Database = {
     };
     Functions: {
       accept_invite: { Args: { invite_id: string }; Returns: string };
+      apply_proposal: { Args: { _id: string }; Returns: string };
+      expire_old_proposals: { Args: { _tenant: string }; Returns: number };
+      reject_proposal: { Args: { _id: string }; Returns: string };
+      record_system_audit: {
+        Args: { p_action: string; p_entity: string; p_entity_id: string; p_metadata: Json; p_tenant: string };
+        Returns: undefined;
+      };
+      tenant_usage: {
+        Args: { _from: string; _tenant: string; _to: string };
+        Returns: { day: string; input_tokens: number; kind: string; output_tokens: number; runs: number }[];
+      };
       create_tenant: { Args: { tenant_name: string }; Returns: string };
       revoke_invite: { Args: { invite_id: string }; Returns: undefined };
       match_category_memory: {

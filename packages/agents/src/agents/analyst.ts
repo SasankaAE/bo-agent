@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { agentLimits } from "../config";
 import type { AgentContext } from "../context";
+import { guardOutput } from "../guard";
 import { analystSystemPrompt } from "../prompts/analyst";
 import { budgetStatusTool, forecastTool, proposeBudgetChangeTool, reallocationTool } from "../tools/finance-tools";
 
@@ -56,6 +57,7 @@ export async function runAnalyst(ctx: AgentContext, input: { budgetId: string; s
     }
   }
 
+  summary = guardOutput(summary, proposalIds.length);
   const run = await ctx.db.insertRun({
     kind: "analyst",
     summary,

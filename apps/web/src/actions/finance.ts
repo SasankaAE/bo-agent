@@ -3,12 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  actionFailure,
   budgetInputMessage,
   budgetInputSchema,
   budgetLineInputSchema,
   canInvite,
   canWrite,
   defaultCategories,
+  plans,
+  type ActionError,
   type ActionResult,
   type ImportResult,
 } from "@bo/shared";
@@ -16,18 +19,19 @@ import { categorizeTransactions, completeObject, embedText, supabaseAgentStore }
 import { importTransactions } from "@bo/db/import";
 import { inngest } from "@/inngest/client";
 import { createClient } from "@/lib/supabase/server";
+import { loadPlan } from "@/lib/quota";
 import { getTenantContext } from "@/lib/tenant";
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
 }
 
-async function writer() {
+async function writer(): Promise<{ ok: true; context: Awaited<ReturnType<typeof getTenantContext>> } | { ok: false; error: ActionError }> {
   const context = await getTenantContext();
   if (!canWrite(context.role)) {
-    return { ok: false as const, error: "Viewers cannot change workspace data." };
+    return { ok: false, error: { code: "FORBIDDEN", message: "Viewers cannot change workspace data." } };
   }
-  return { ok: true as const, context };
+  return { ok: true, context };
 }
 
 async function audit(
@@ -60,8 +64,9 @@ export async function importCsvTransactions(input: {
 }): Promise<ActionResult<ImportResult>> {
   const access = await writer();
   if (!access.ok) return access;
-  if (input.rows.length > 20_000) {
-    return { ok: false, error: "Imports are limited to 20,000 rows." };
+  const plan = await loadPlan(access.context.tenantId, new Date(), "request");
+  if (input.rows.length > plans[plan].importRows) {
+    return actionFailure(`Imports on the ${plan} plan are limited to ${plans[plan].importRows.toLocaleString("en-US")} rows.`, "QUOTA_EXCEEDED");
   }
 
   const supabase = await createClient();
@@ -88,7 +93,7 @@ export async function importCsvTransactions(input: {
     }
     return { ok: true, data: result };
   } catch {
-    return { ok: false, error: "The import could not be saved." };
+    return actionFailure("The import could not be saved.", "INTERNAL");
   }
 }
 
@@ -101,7 +106,7 @@ export async function createBudget(_prev: ActionResult<{ id: string }> | undefin
     periodEnd: text(formData.get("periodEnd")),
     currency: text(formData.get("currency")) || "USD",
   });
-  if (!parsed.success) return { ok: false as const, error: budgetInputMessage(parsed.error) };
+  if (!parsed.success) return actionFailure(budgetInputMessage(parsed.error));
 
   const supabase = await createClient();
   const created = await supabase
@@ -116,7 +121,7 @@ export async function createBudget(_prev: ActionResult<{ id: string }> | undefin
     })
     .select("id")
     .single();
-  if (created.error || !created.data) return { ok: false as const, error: "Could not create the budget." };
+  if (created.error || !created.data) return actionFailure("Could not create the budget.", "INTERNAL");
 
   const lines = defaultCategories.map((category) => ({
     tenant_id: access.context.tenantId,
@@ -146,7 +151,7 @@ export async function updateBudget(
     periodEnd: text(formData.get("periodEnd")),
     currency: text(formData.get("currency")) || "USD",
   });
-  if (!parsed.success) return { ok: false, error: budgetInputMessage(parsed.error) };
+  if (!parsed.success) return actionFailure(budgetInputMessage(parsed.error));
 
   const supabase = await createClient();
   const updated = await supabase
@@ -161,7 +166,7 @@ export async function updateBudget(
     .eq("tenant_id", access.context.tenantId)
     .select("id")
     .maybeSingle();
-  if (updated.error || !updated.data) return { ok: false, error: "Could not update the budget." };
+  if (updated.error || !updated.data) return actionFailure("Could not update the budget.", "INTERNAL");
   await audit(supabase, access.context.tenantId, "update", "budgets", id, { name: parsed.data.name });
   revalidatePath("/app/budgets");
   revalidatePath(`/app/budgets/${id}`);
@@ -171,12 +176,12 @@ export async function updateBudget(
 export async function deleteBudget(formData: FormData): Promise<ActionResult<{ id: string }>> {
   const context = await getTenantContext();
   if (!canInvite(context.role)) {
-    return { ok: false, error: "Only owners and admins can delete a budget." };
+    return actionFailure("Only owners and admins can delete a budget.", "FORBIDDEN");
   }
   const id = text(formData.get("id"));
   const supabase = await createClient();
   const removed = await supabase.from("budgets").delete().eq("id", id).eq("tenant_id", context.tenantId).select("id");
-  if (removed.error || !removed.data?.length) return { ok: false, error: "Could not delete the budget." };
+  if (removed.error || !removed.data?.length) return actionFailure("Could not delete the budget.", "INTERNAL");
   await audit(supabase, context.tenantId, "delete", "budgets", id, {});
   revalidatePath("/app/budgets");
   return { ok: true, data: { id } };
@@ -192,7 +197,7 @@ export async function saveBudgetLine(input: {
   const access = await writer();
   if (!access.ok) return access;
   const parsed = budgetLineInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Enter a category and a whole-cent amount." };
+  if (!parsed.success) return actionFailure("Enter a category and a whole-cent amount.");
 
   const supabase = await createClient();
   if (input.id) {
@@ -207,7 +212,7 @@ export async function saveBudgetLine(input: {
       .eq("tenant_id", access.context.tenantId)
       .select("id")
       .maybeSingle();
-    if (updated.error || !updated.data) return { ok: false, error: "Could not update that line." };
+    if (updated.error || !updated.data) return actionFailure("Could not update that line.", "INTERNAL");
     await audit(supabase, access.context.tenantId, "update", "budget_lines", input.id, {
       category: parsed.data.category,
       amount_cents: parsed.data.amountCents,
@@ -227,7 +232,7 @@ export async function saveBudgetLine(input: {
     })
     .select("id")
     .single();
-  if (created.error || !created.data) return { ok: false, error: "Could not add that line." };
+  if (created.error || !created.data) return actionFailure("Could not add that line.", "INTERNAL");
   await audit(supabase, access.context.tenantId, "create", "budget_lines", created.data.id, {
     category: parsed.data.category,
     amount_cents: parsed.data.amountCents,
@@ -246,7 +251,7 @@ export async function deleteBudgetLine(input: { id: string; budgetId: string }):
     .eq("id", input.id)
     .eq("tenant_id", access.context.tenantId)
     .select("id");
-  if (removed.error || !removed.data?.length) return { ok: false, error: "Could not remove that line." };
+  if (removed.error || !removed.data?.length) return actionFailure("Could not remove that line.", "INTERNAL");
   await audit(supabase, access.context.tenantId, "delete", "budget_lines", input.id, {});
   revalidatePath(`/app/budgets/${input.budgetId}`);
   return { ok: true, data: { id: input.id } };
@@ -260,7 +265,7 @@ export async function setTransactionCategory(input: {
   if (!access.ok) return access;
   const category = z.string().trim().min(1).max(80).safeParse(input.category);
   if (!category.success || input.ids.length === 0 || input.ids.length > 50) {
-    return { ok: false, error: "Choose a category for up to 50 transactions." };
+    return actionFailure("Choose a category for up to 50 transactions.");
   }
 
   const supabase = await createClient();
@@ -269,7 +274,7 @@ export async function setTransactionCategory(input: {
     .select("id, description")
     .eq("tenant_id", access.context.tenantId)
     .in("id", input.ids);
-  if (rows.error || !rows.data?.length) return { ok: false, error: "Those transactions are not in this workspace." };
+  if (rows.error || !rows.data?.length) return actionFailure("Those transactions are not in this workspace.", "NOT_FOUND");
 
   const updated = await supabase
     .from("transactions")
@@ -279,7 +284,7 @@ export async function setTransactionCategory(input: {
       "id",
       rows.data.map((row) => row.id),
     );
-  if (updated.error) return { ok: false, error: "Could not update the category." };
+  if (updated.error) return actionFailure("Could not update the category.", "INTERNAL");
 
   for (const row of rows.data) {
     const description = row.description.toLowerCase();

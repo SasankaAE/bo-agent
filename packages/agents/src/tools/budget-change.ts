@@ -34,6 +34,10 @@ export function planBudgetChange(
   if (from.locked || to.locked) {
     return { ok: false, error: "Locked categories cannot be moved." };
   }
+  const cap = Math.floor((from.amountCents * 50) / 100);
+  if (input.amountCents > cap) {
+    return { ok: false, error: "A proposal cannot move more than half of a category." };
+  }
   const fromAfter = from.amountCents - input.amountCents;
   const toAfter = to.amountCents + input.amountCents;
   if (fromAfter < 0 || toAfter < 0) {

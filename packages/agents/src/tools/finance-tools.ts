@@ -10,6 +10,7 @@ import {
 } from "@bo/shared";
 import { agentLimits } from "../config";
 import type { AgentContext } from "../context";
+import { sanitizeUntrusted } from "../guard";
 import { planBudgetChange } from "./budget-change";
 import { categorizeTransactions } from "../agents/categorizer";
 
@@ -17,6 +18,33 @@ const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Calendar dat
 
 function fail(error: string) {
   return { ok: false as const, error };
+}
+
+function noteSuspicious(ctx: AgentContext) {
+  console.info("security_flag", { tenantId: ctx.tenantId, count: 1 });
+}
+
+async function guardCall(ctx: AgentContext, toolName: string) {
+  if ((toolName === "propose_budget_change" || toolName === "categorize") && ctx.role === "viewer") {
+    console.info("security_event", { tenantId: ctx.tenantId, tool: toolName, count: 1 });
+    return fail("Viewers cannot propose budget changes.");
+  }
+  const run = ctx.run;
+  if (!run) return null;
+  if (Date.now() - run.startedAt > agentLimits.timeoutMs) {
+    return fail("This run reached its time limit.");
+  }
+  const count = run.calls[toolName] ?? 0;
+  if (count >= agentLimits.maxCallsPerTool) {
+    return fail("That tool was used too many times.");
+  }
+  run.calls[toolName] = count + 1;
+  if (toolName === "propose_budget_change") {
+    if (run.proposals >= agentLimits.maxProposalsPerRun) {
+      return fail("This run already created its proposal limit.");
+    }
+  }
+  return null;
 }
 
 export function queryTransactionsTool(ctx: AgentContext) {
@@ -40,6 +68,8 @@ export function queryTransactionsTool(ctx: AgentContext) {
       maxAmountCents?: number;
       limit: number;
     }) => {
+      const blocked = await guardCall(ctx, "query_transactions");
+      if (blocked) return blocked;
       try {
         const rows = await ctx.db.queryTransactions({ ...input, limit: Math.min(input.limit, agentLimits.maxRows) });
         return {
@@ -47,7 +77,11 @@ export function queryTransactionsTool(ctx: AgentContext) {
           data: rows.slice(0, agentLimits.maxRows).map((row) => ({
             id: row.id,
             occurredOn: row.occurredOn,
-            description: row.description.slice(0, agentLimits.maxDescriptionLength),
+            description: (() => {
+              const clean = sanitizeUntrusted(row.description, agentLimits.maxDescriptionLength);
+              if (clean.suspicious) noteSuspicious(ctx);
+              return clean.text;
+            })(),
             amountCents: row.amountCents,
             category: row.category,
           })),
@@ -176,7 +210,13 @@ export function categorizeTool(ctx: AgentContext) {
     inputSchema: z.object({
       ids: z.array(z.string().uuid()).min(1).max(agentLimits.categorizeBatchSize).describe("Transaction ids in this workspace"),
     }),
-    execute: async (input: { ids: string[] }) => categorizeTransactions(ctx, input.ids),
+    execute: async (input: { ids: string[] }) => {
+      const blocked = await guardCall(ctx, "categorize");
+      if (blocked) return blocked;
+      const found = await ctx.db.listTransactionsByIds(input.ids);
+      if (found.length !== new Set(input.ids).size) return fail("not found");
+      return categorizeTransactions(ctx, input.ids);
+    },
   };
 }
 
@@ -191,11 +231,24 @@ export function proposeBudgetChangeTool(ctx: AgentContext) {
       reason: z.string().trim().min(1).max(200).describe("Short reason shown to the person approving the change"),
     }),
     execute: async (input: { budgetId: string; fromCategory: string; toCategory: string; amountCents: number; reason: string }) => {
-      if (ctx.role === "viewer") return fail("Viewers cannot propose budget changes.");
+      const blocked = await guardCall(ctx, "propose_budget_change");
+      if (blocked) return blocked;
       try {
         const lines = await ctx.db.listLines(input.budgetId);
+        if (lines.length === 0) return fail("not found");
         const planned = planBudgetChange(lines, input);
-        if (!planned.ok) return planned;
+        if (!planned.ok) {
+          if (planned.error.includes("half") || planned.error.includes("Locked")) {
+            console.info("security_event", { tenantId: ctx.tenantId, tool: "propose_budget_change", count: 1 });
+            try {
+              await ctx.db.recordAgentAudit("action_proposals", input.budgetId, { amountCents: input.amountCents }, "security_event");
+            } catch {
+              console.info("security_event", { tenantId: ctx.tenantId, tool: "propose_budget_change", count: 1 });
+            }
+          }
+          return planned;
+        }
+        if (ctx.run) ctx.run.proposals += 1;
         const proposal = await ctx.db.insertProposal({
           budgetId: input.budgetId,
           fromCategory: planned.from.category,

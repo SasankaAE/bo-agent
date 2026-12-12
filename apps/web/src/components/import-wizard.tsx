@@ -80,8 +80,8 @@ export function ImportWizard() {
     });
     setPending(false);
     if (!result.ok) {
-      setMessage(result.error);
-      notify(result.error, "error");
+      setMessage(result.error.message);
+      notify(result.error.message, "error");
       return;
     }
     const summary = `Inserted ${result.data.inserted}, duplicates ${result.data.duplicates}, errors ${result.data.errors.length}.`;

@@ -1,33 +1,45 @@
-import { fromCents } from "@bo/shared";
+import { canInvite } from "@bo/shared";
 import { guardTenantPage } from "@/actions/tenant";
+import { ProposalList, type ProposalCard } from "@/components/proposal-list";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function ProposalsPage() {
+const statuses = new Set(["pending", "approved", "rejected", "applied", "expired"]);
+
+export default async function ProposalsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; id?: string }>;
+}) {
   const context = await guardTenantPage();
+  const params = await searchParams;
+  const status = params.status && statuses.has(params.status) ? params.status : "all";
   const supabase = await createClient();
-  const { data } = await supabase
+  let query = supabase
     .from("action_proposals")
-    .select("id, from_category, to_category, amount_cents, reason, status")
+    .select("id, from_category, to_category, amount_cents, from_before, from_after, to_before, to_after, reason, status, created_at")
     .eq("tenant_id", context.tenantId)
     .order("created_at", { ascending: false });
+  if (status !== "all") query = query.eq("status", status);
+  const { data } = await query;
+  const proposals: ProposalCard[] = (data ?? []).map((row) => ({
+    id: row.id,
+    fromCategory: row.from_category,
+    toCategory: row.to_category,
+    amountCents: row.amount_cents,
+    fromBefore: row.from_before,
+    fromAfter: row.from_after,
+    toBefore: row.to_before,
+    toAfter: row.to_after,
+    reason: row.reason,
+    status: row.status,
+    createdAt: row.created_at,
+  }));
 
   return (
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold">Proposals</h1>
-      <p className="text-sm text-muted-foreground">Pending moves stay here until a person approves them. Approval arrives in a later update.</p>
-      <ul className="space-y-3">
-        {(data ?? []).length === 0 ? <li className="text-sm text-muted-foreground">No proposals yet.</li> : null}
-        {(data ?? []).map((proposal) => (
-          <li key={proposal.id} className="rounded-lg border border-border p-4 text-sm">
-            <p className="font-medium">Pending approval</p>
-            <p>
-              Move {fromCents(proposal.amount_cents)} from {proposal.from_category} to {proposal.to_category}.
-            </p>
-            <p className="text-muted-foreground">{proposal.reason}</p>
-            <p>{proposal.status}</p>
-          </li>
-        ))}
-      </ul>
+      <p className="text-sm text-muted-foreground">An agent can only suggest a move. An owner or admin applies it once.</p>
+      <ProposalList proposals={proposals} status={status} focusId={params.id ?? null} canDecide={canInvite(context.role)} />
     </div>
   );
 }

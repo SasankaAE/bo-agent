@@ -2,20 +2,21 @@
 
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { actionFailure } from "@bo/shared";
 import { createBudget } from "@/actions/finance";
 import { notify } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const idle = { ok: false as const, error: "" };
+const idle = actionFailure("");
 
 export function CreateBudgetForm() {
   const [state, action, pending] = useActionState(createBudget, idle);
   const router = useRouter();
 
   useEffect(() => {
-    if (!state.ok && state.error) notify(state.error, "error");
+    if (!state.ok && state.error.message) notify(state.error.message, "error");
     if (state.ok) {
       notify("Budget created.", "ok");
       router.push(`/app/budgets/${state.data.id}`);

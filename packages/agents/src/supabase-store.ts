@@ -84,10 +84,10 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
         status: "pending",
       };
     },
-    async recordAgentAudit(entity, entityId, metadata) {
+    async recordAgentAudit(entity, entityId, metadata, action = "propose") {
       const result = await client.rpc("record_agent_audit", {
         p_tenant: tenantId,
-        p_action: "propose",
+        p_action: action,
         p_entity: entity,
         p_entity_id: entityId,
         p_metadata: metadata,

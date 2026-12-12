@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import { agentLimits } from "../config";
 import type { AgentContext } from "../context";
 import { embedTexts } from "../embeddings";
+import { asData, sanitizeUntrusted } from "../guard";
 import { categorizerSystemPrompt } from "../prompts/categorizer";
 
 const resultSchema = z.object({
@@ -43,7 +44,7 @@ export async function categorizeTransactions(ctx: AgentContext, ids?: readonly s
         const matches = embedding.length > 0 ? await ctx.db.matchMemory(embedding, agentLimits.memoryMatches) : [];
         packed.push({
           id: row.id,
-          description: row.description.slice(0, agentLimits.maxDescriptionLength),
+          description: asData(sanitizeUntrusted(row.description).text),
           similar: matches.slice(0, agentLimits.memoryMatches),
         });
       }
