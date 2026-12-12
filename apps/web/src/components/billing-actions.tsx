@@ -34,7 +34,7 @@ export function BillingActions({
       router.refresh();
       if (ticks >= 5) {
         window.clearInterval(timer);
-        setMessage("If Pro does not appear, refresh this page in a moment.");
+        setMessage("Payment received, activating...");
       }
     }, 3000);
     return () => window.clearInterval(timer);

@@ -21,6 +21,14 @@ export async function POST(request: Request) {
     if (!session.checkout_url) {
       throw new AppError("PROVIDER_ERROR", "Checkout could not be started.");
     }
+    console.info(
+      JSON.stringify({
+        event: "dodo_checkout",
+        sessionId: session.session_id,
+        tenantId: context.tenantId,
+        environment: process.env["DODO_PAYMENTS_ENVIRONMENT"] === "live_mode" ? "live_mode" : "test_mode",
+      }),
+    );
     return Response.json({ checkout_url: session.checkout_url });
   } catch (error) {
     if (error instanceof TenantAccessError) {
