@@ -104,4 +104,30 @@ export type CsvRowInput = z.infer<typeof csvRowInputSchema>;
 export type ImportError = z.infer<typeof importErrorSchema>;
 export type ImportResult = z.infer<typeof importResultSchema>;
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export const actionErrorCodes = [
+  "UNAUTHENTICATED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "VALIDATION",
+  "QUOTA_EXCEEDED",
+  "RATE_LIMITED",
+  "PROVIDER_ERROR",
+  "INTERNAL",
+] as const;
+
+export type ActionErrorCode = (typeof actionErrorCodes)[number];
+
+export type ActionError = {
+  code: ActionErrorCode;
+  message: string;
+};
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: ActionError };
+
+export function actionFailure(message: string, code: ActionErrorCode = "VALIDATION"): ActionResult<never> {
+  return { ok: false, error: { code, message } };
+}
+
+export function actionMessage(error: ActionError): string {
+  return error.message;
+}

@@ -26,7 +26,7 @@ export function TransactionTable({ rows }: { rows: TransactionRow[] }) {
   function save(ids: string[], nextCategory: string) {
     startTransition(async () => {
       const result = await setTransactionCategory({ ids, category: nextCategory });
-      notify(result.ok ? "Category saved." : result.error, result.ok ? "ok" : "error");
+      notify(result.ok ? "Category saved." : result.error.message, result.ok ? "ok" : "error");
       if (result.ok) setSelected([]);
     });
   }

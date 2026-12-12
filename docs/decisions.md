@@ -44,6 +44,18 @@ Agents never update budget lines. `propose_budget_change` inserts a pending `act
 
 `recordUsage` logs token counts and the tenant id. Pricing is left for a later day. Category memory embeddings are `extensions.vector(1536)`. `match_category_memory` is security invoker and filters on `tenant_id`, so RLS still applies.
 
+## 2026-12-12 — Approvals, quotas, and Dodo Payments
+
+Day 4 asked for migrations `0005` and `0006`. Those numbers were already used, so approvals are `0008`, usage is `0009`, and billing is `0010`. Day 1 subscriptions had no Stripe columns, so `dodo_customer_id` and `dodo_subscription_id` are new columns.
+
+Approving a proposal calls `apply_proposal`, which is security invoker. It re-reads the budget lines and refuses when they no longer match the proposal. A second approval sees status `applied` and does not move money again. A trigger blocks setting `applied` or `expired` unless the function set a transaction-local flag, so a direct update cannot skip the check. Rejected and expired proposals are not applied. Pending proposals older than 14 days are expired by a daily Inngest job, one tenant at a time.
+
+`usage_events` still cannot be inserted by `authenticated`. `recordUsage` writes through `insertUsageEvent` in `admin-db.ts`, which requires a tenant id. Quota reads on a user request use that user's Supabase client. Background jobs use the same helper with the service role. Rate limiting fails open when Upstash is missing or errors, and is logged. Quota lookup errors fail closed for model calls. The free and pro numbers live in `packages/shared/src/plans.ts`.
+
+Dodo is the merchant of record. Checkout is created with the Node SDK, and `metadata.tenant_id` comes from `getTenantContext()`, not the browser. The webhook route uses `Webhooks` from `@dodopayments/nextjs`, which verifies the signature and returns 401 when it fails. The webhook id is claimed in `processed_webhooks` before the subscription row changes. Active and renewed events set Pro. Cancelled stays Pro until `current_period_end`. On hold, failed, and past due keep Pro for a 3-day `grace_until`, then a daily job sets the plan back to free. The customer portal route loads `dodo_customer_id` for the signed-in tenant. It does not accept a customer id from the query string. Plan changes write `audit_log` with `actor_type = 'system'`.
+
+A proposal cannot move more than half of the source category, and it cannot target a locked category. Untrusted text is length-capped and stripped of control characters. Instruction-like text is logged as a count, not rewritten. Saved assistant text is scanned for key-shaped strings and for claims that a budget was changed.
+
 ## Budget currency
 
 A budget currency is any three letters, uppercased on save. There is no allowlist and no numeric range. `USD` is only the default when the field is left blank. The name is 1–80 characters, and the end date must be a real date on or after the start.

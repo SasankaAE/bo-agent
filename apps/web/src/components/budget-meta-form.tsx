@@ -3,11 +3,12 @@
 import { useActionState, useEffect } from "react";
 import { updateBudget } from "@/actions/finance";
 import { notify } from "@/components/toast";
+import { actionFailure, actionMessage } from "@bo/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const idle = { ok: false as const, error: "" };
+const idle = actionFailure("");
 
 export function BudgetMetaForm({
   budget,
@@ -17,7 +18,7 @@ export function BudgetMetaForm({
   const [state, action, pending] = useActionState(updateBudget, idle);
 
   useEffect(() => {
-    if (!state.ok && state.error) notify(state.error, "error");
+    if (!state.ok && state.error.message) notify(actionMessage(state.error), "error");
     if (state.ok) notify("Budget saved.", "ok");
   }, [state]);
 

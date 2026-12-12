@@ -6,6 +6,10 @@ export {
   defaultCategories,
   importResultSchema,
   transactionInputSchema,
+  actionFailure,
+  actionMessage,
+  type ActionError,
+  type ActionErrorCode,
   type ActionResult,
   type BudgetInput,
   type ImportError,
@@ -17,6 +21,8 @@ export {
 } from "./domain";
 export { errorsToCsv, normalizeCsvRecords, type CsvDateFormat, type CsvMapping, type NormalizedImportRow } from "./csv";
 export { fromCents, sanitizeText, toCents } from "./money";
+export { LimitError, effectivePlan, evaluateQuota, isPlanName, plans, type PlanLimits, type PlanName, type QuotaDecision, type SubscriptionClock, type UsageTotals } from "./plans";
+export { decideProposal, type LineSnapshot, type ProposalDecision, type ProposalSnapshot, type ProposalStatus } from "./proposals";
 export {
   computeVariance,
   dedupeHash,

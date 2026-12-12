@@ -1,8 +1,8 @@
 import { serve } from "inngest/next";
-import { analyzeTenant, categorizeBatch, embeddingBackfill, weeklyAnalysis } from "@/inngest/functions";
+import { analyzeTenant, categorizeBatch, downgradePlans, embeddingBackfill, expireProposals, weeklyAnalysis } from "@/inngest/functions";
 import { inngest } from "@/inngest/client";
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [weeklyAnalysis, analyzeTenant, categorizeBatch, embeddingBackfill],
+  functions: [weeklyAnalysis, analyzeTenant, categorizeBatch, embeddingBackfill, expireProposals, downgradePlans],
 });

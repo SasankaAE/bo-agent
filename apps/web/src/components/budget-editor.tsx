@@ -24,8 +24,8 @@ export function BudgetEditor({ budgetId, lines }: { budgetId: string; lines: Lin
   const [amount, setAmount] = useState("");
   const total = optimistic.reduce((sum, line) => sum + line.amountCents, 0);
 
-  function report(result: { ok: true } | { ok: false; error: string }) {
-    notify(result.ok ? "Budget saved." : result.error, result.ok ? "ok" : "error");
+  function report(result: { ok: true } | { ok: false; error: { message: string } }) {
+    notify(result.ok ? "Budget saved." : result.error.message, result.ok ? "ok" : "error");
   }
 
   return (

@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { canInvite, inviteSchema, tenantIdSchema, workspaceSchema } from "@bo/shared";
+import { canInvite, inviteSchema, plans, tenantIdSchema, workspaceSchema } from "@bo/shared";
+import { loadPlan } from "@/lib/quota";
 import { idleState, type ActionState } from "@/lib/action-state";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, requireUser, setActiveTenant, TenantAccessError } from "@/lib/tenant";
@@ -75,6 +76,14 @@ export async function createInvite(
   }
 
   const supabase = await createClient();
+  const plan = await loadPlan(context.tenantId, new Date(), "request");
+  const [{ count: memberCount }, { count: inviteCount }] = await Promise.all([
+    supabase.from("memberships").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId),
+    supabase.from("invites").select("id", { count: "exact", head: true }).eq("tenant_id", context.tenantId).eq("status", "pending"),
+  ]);
+  if ((memberCount ?? 0) + (inviteCount ?? 0) >= plans[plan].members) {
+    return { status: "error", message: `The ${plan} plan allows ${plans[plan].members} people, including pending invites.` };
+  }
   const { data, error } = await supabase
     .from("invites")
     .insert({

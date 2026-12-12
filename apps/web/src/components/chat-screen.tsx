@@ -72,9 +72,13 @@ export function ChatScreen({
         {error ? (
           <div className="space-y-2 text-sm text-destructive">
             <p>{error.message}</p>
-            <Button type="button" variant="outline" onClick={() => { clearError(); void regenerate(); }}>
-              Retry
-            </Button>
+            {error.message.toLowerCase().includes("allowance") || error.message.toLowerCase().includes("quota") ? (
+              <Link className="text-primary" href="/app/settings/billing">Upgrade</Link>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => { clearError(); void regenerate(); }}>
+                Retry
+              </Button>
+            )}
           </div>
         ) : null}
         <form
@@ -141,8 +145,9 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
         <p>
           Move {fromCents(proposal.amountCents)} from {proposal.fromCategory} to {proposal.toCategory}.
         </p>
-        <Link className="text-primary" href="/app/proposals">
-          View proposals
+        <p>Status: pending</p>
+        <Link className="text-primary" href={`/app/proposals?id=${proposal.proposalId}`}>
+          View this proposal
         </Link>
       </div>
     );

@@ -14,11 +14,15 @@ export function AppShell({
   email,
   activeTenantId,
   memberships,
+  pendingProposals,
+  billingWarning,
   children,
 }: {
   email: string;
   activeTenantId: string | null;
   memberships: ShellMembership[];
+  pendingProposals: number;
+  billingWarning: string | null;
   children: ReactNode;
 }) {
   return (
@@ -33,7 +37,10 @@ export function AppShell({
             <Link href="/app/transactions">Transactions</Link>
             <Link href="/app/import">Import</Link>
             <Link href="/app/chat">Analyst</Link>
-            <Link href="/app/proposals">Proposals</Link>
+            <Link href="/app/proposals">
+              Proposals{pendingProposals > 0 ? <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{pendingProposals}</span> : null}
+            </Link>
+            <Link href="/app/settings/billing">Billing</Link>
           </nav>
           {memberships.length > 0 ? (
             <form action={switchWorkspace} className="flex items-center gap-2">
@@ -67,6 +74,7 @@ export function AppShell({
           </div>
         </div>
       </header>
+      {billingWarning ? <p className="bg-destructive/10 px-6 py-2 text-sm text-destructive">{billingWarning}</p> : null}
       <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
     </div>
   );

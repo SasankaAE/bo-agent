@@ -37,8 +37,21 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     }
   }
 
+  let pendingProposals = 0;
+  let billingWarning: string | null = null;
+  if (activeTenantId) {
+    const [{ count }, { data: subscription }] = await Promise.all([
+      supabase.from("action_proposals").select("id", { count: "exact", head: true }).eq("tenant_id", activeTenantId).eq("status", "pending"),
+      supabase.from("subscriptions").select("status, grace_until").eq("tenant_id", activeTenantId).maybeSingle(),
+    ]);
+    pendingProposals = count ?? 0;
+    if (subscription && (subscription.status === "on_hold" || subscription.status === "failed" || subscription.status === "past_due")) {
+      billingWarning = "A payment needs attention. Update billing within the grace period to keep Pro.";
+    }
+  }
+
   return (
-    <AppShell email={user.email ?? "Signed in"} activeTenantId={activeTenantId} memberships={memberships}>
+    <AppShell email={user.email ?? "Signed in"} activeTenantId={activeTenantId} memberships={memberships} pendingProposals={pendingProposals} billingWarning={billingWarning}>
       {children}
       <Toaster />
     </AppShell>
