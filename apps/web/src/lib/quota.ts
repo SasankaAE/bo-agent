@@ -16,20 +16,27 @@ function redis(): Redis | null {
   return Redis.fromEnv();
 }
 
-async function requestPlanAndUsage(tenantId: string, from: string, to: string) {
+async function requestSubscription(tenantId: string) {
   const supabase = await createClient();
   const subscription = await supabase
     .from("subscriptions")
     .select("plan, status, current_period_end, grace_until")
     .eq("tenant_id", tenantId)
     .maybeSingle();
+  if (subscription.error || !subscription.data) throw new Error("plan lookup failed");
+  return subscription.data;
+}
+
+async function requestPlanAndUsage(tenantId: string, from: string, to: string) {
+  const supabase = await createClient();
+  const subscription = await requestSubscription(tenantId);
   const usage = await supabase.rpc("tenant_usage", { _tenant: tenantId, _from: from, _to: to });
-  if (subscription.error || usage.error || !subscription.data) throw new Error("quota lookup failed");
-  return { subscription: subscription.data, rows: usage.data ?? [] };
+  if (usage.error) throw new Error("quota lookup failed");
+  return { subscription, rows: usage.data ?? [] };
 }
 
 export async function loadPlan(tenantId: string, now = new Date(), source: "request" | "job" = "job"): Promise<PlanName> {
-  const row = source === "job" ? await readSubscription(tenantId) : (await requestPlanAndUsage(tenantId, now.toISOString(), now.toISOString())).subscription;
+  const row = source === "job" ? await readSubscription(tenantId) : await requestSubscription(tenantId);
   if (!row || !isPlanName(row.plan)) return "free";
   return effectivePlan(
     {

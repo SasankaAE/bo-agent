@@ -36,6 +36,8 @@ export async function GET() {
       const status = error.code === "PROVIDER_ERROR" ? 502 : error.code === "NOT_FOUND" ? 404 : 403;
       return NextResponse.json({ code: error.code, message: error.message, upgradeUrl: "/app/settings/billing" }, { status });
     }
+    const reason = error instanceof Error ? error.message : "portal failed";
+    console.info(JSON.stringify({ event: "dodo_portal", stage: "failed", reason: reason.slice(0, 200) }));
     return NextResponse.json({ code: "PROVIDER_ERROR", message: "Billing could not be opened." }, { status: 502 });
   }
 }
