@@ -78,11 +78,16 @@ export async function readSubscription(tenantId: string) {
   return result.data;
 }
 
-export async function claimWebhook(webhookId: string, type: string): Promise<boolean> {
+export async function webhookProcessed(webhookId: string): Promise<boolean> {
+  const result = await serviceClient().from("processed_webhooks").select("webhook_id").eq("webhook_id", webhookId).maybeSingle();
+  if (result.error) throw new Error(`webhook read failed: ${result.error.code} ${result.error.message}`);
+  return Boolean(result.data);
+}
+
+export async function rememberWebhook(webhookId: string, type: string): Promise<void> {
   const result = await serviceClient().from("processed_webhooks").insert({ webhook_id: webhookId, type: type.slice(0, 80) });
-  if (!result.error) return true;
-  if (result.error.code === "23505") return false;
-  throw new Error("webhook claim failed");
+  if (!result.error || result.error.code === "23505") return;
+  throw new Error(`webhook record failed: ${result.error.code} ${result.error.message}`);
 }
 
 export async function tenantIdForSubscription(subscriptionId: string): Promise<string | null> {
@@ -91,7 +96,17 @@ export async function tenantIdForSubscription(subscriptionId: string): Promise<s
     .select("tenant_id")
     .eq("dodo_subscription_id", subscriptionId)
     .maybeSingle();
-  if (result.error) throw new Error("subscription lookup failed");
+  if (result.error) throw new Error(`subscription lookup failed: ${result.error.code} ${result.error.message}`);
+  return result.data?.tenant_id ?? null;
+}
+
+export async function tenantIdForCustomer(customerId: string): Promise<string | null> {
+  const result = await serviceClient()
+    .from("subscriptions")
+    .select("tenant_id")
+    .eq("dodo_customer_id", customerId)
+    .maybeSingle();
+  if (result.error) throw new Error(`customer lookup failed: ${result.error.code} ${result.error.message}`);
   return result.data?.tenant_id ?? null;
 }
 
@@ -107,16 +122,33 @@ export async function updateTenantSubscription(
   },
 ) {
   requireTenant(tenantId);
-  const result = await serviceClient().from("subscriptions").update(patch).eq("tenant_id", tenantId);
-  if (result.error) throw new Error("subscription update failed");
-  const audit = await serviceClient().rpc("record_system_audit", {
+  const client = serviceClient();
+  const existing = await client.from("subscriptions").select("tenant_id").eq("tenant_id", tenantId).maybeSingle();
+  if (existing.error) throw new Error(`subscription read failed: ${existing.error.code} ${existing.error.message}`);
+  const row = {
+    ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.current_period_end !== undefined ? { current_period_end: patch.current_period_end } : {}),
+    ...(patch.grace_until !== undefined ? { grace_until: patch.grace_until } : {}),
+    ...(patch.dodo_customer_id !== undefined ? { dodo_customer_id: patch.dodo_customer_id } : {}),
+    ...(patch.dodo_subscription_id !== undefined ? { dodo_subscription_id: patch.dodo_subscription_id } : {}),
+  };
+  const result = existing.data
+    ? await client.from("subscriptions").update(row).eq("tenant_id", tenantId).select("tenant_id, plan, status")
+    : await client
+        .from("subscriptions")
+        .insert({ tenant_id: tenantId, plan: patch.plan ?? "free", status: patch.status ?? "active", ...row })
+        .select("tenant_id, plan, status");
+  if (result.error) throw new Error(`subscription write failed: ${result.error.code} ${result.error.message}`);
+  if (!result.data?.length) throw new Error("subscription write failed: no row");
+  const audit = await client.rpc("record_system_audit", {
     p_tenant: tenantId,
     p_action: "plan_change",
     p_entity: "subscriptions",
     p_entity_id: tenantId,
     p_metadata: { plan: patch.plan ?? "", status: patch.status ?? "" },
   });
-  if (audit.error) throw new Error("audit write failed");
+  if (audit.error) throw new Error(`audit write failed: ${audit.error.code} ${audit.error.message}`);
 }
 
 export async function listProposalExpiryTenantIds(): Promise<string[]> {

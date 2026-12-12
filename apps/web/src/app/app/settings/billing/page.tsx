@@ -5,6 +5,8 @@ import { BillingActions } from "@/components/billing-actions";
 import { createClient } from "@/lib/supabase/server";
 import { monthWindow } from "@/lib/quota";
 
+export const dynamic = "force-dynamic";
+
 export default async function BillingPage({
   searchParams,
 }: {

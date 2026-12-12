@@ -2,8 +2,9 @@ const tenantIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 
 export type BillingData = {
   metadata?: Record<string, unknown> | null;
-  subscription_id?: string;
+  subscription_id?: string | null;
   payment_id?: string;
+  status?: string;
   customer?: { customer_id?: string };
   next_billing_date?: Date | string | null;
 };
@@ -34,7 +35,7 @@ export function tenantFromMetadata(data: BillingData): string | null {
 
 export function patchForEvent(type: string, data: BillingData, now: Date): SubscriptionPatch | null {
   const customerId = data.customer?.customer_id ?? null;
-  const subscriptionId = data.subscription_id ?? null;
+  const subscriptionId = data.subscription_id || null;
   const shared = {
     dodo_customer_id: customerId,
     dodo_subscription_id: subscriptionId,
@@ -55,6 +56,9 @@ export function patchForEvent(type: string, data: BillingData, now: Date): Subsc
   }
   if (type === "subscription.expired") {
     return { ...shared, plan: "free", status: "expired", grace_until: null };
+  }
+  if (type === "subscription.updated" && data.status === "active") {
+    return { ...shared, plan: "pro", status: "active", grace_until: null };
   }
   return null;
 }
