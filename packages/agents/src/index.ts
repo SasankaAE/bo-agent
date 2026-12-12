@@ -7,6 +7,7 @@ export { runAnalyst } from "./agents/analyst";
 export { chatPromptVersion, chatSystemPrompt } from "./prompts/chat";
 export { createChatTools } from "./tools/finance-tools";
 export { planBudgetChange } from "./tools/budget-change";
+export { asData, guardOutput, sanitizeUntrusted } from "./guard";
 export { recordUsage, type TokenUsage } from "./usage";
 export type { AgentStore } from "./store";
 export { supabaseAgentStore } from "./supabase-store";

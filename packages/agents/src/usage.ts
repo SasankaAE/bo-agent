@@ -6,11 +6,19 @@ export type TokenUsage = {
   outputTokens: number;
 };
 
-export function recordUsage(ctx: AgentContext, usage: TokenUsage): void {
+export async function recordUsage(ctx: AgentContext, usage: TokenUsage): Promise<void> {
+  const inputTokens = Math.max(0, Math.floor(usage.inputTokens));
+  const outputTokens = Math.max(0, Math.floor(usage.outputTokens));
   console.info("agent_usage", {
     tenantId: ctx.tenantId,
     name: usage.name,
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
+    inputTokens,
+    outputTokens,
   });
+  if (!ctx.persistUsage) return;
+  try {
+    await ctx.persistUsage({ name: usage.name, inputTokens, outputTokens });
+  } catch {
+    console.error("usage_write_failed", { tenantId: ctx.tenantId, name: usage.name });
+  }
 }

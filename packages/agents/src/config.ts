@@ -15,7 +15,10 @@ export const agentLimits = {
   maxCategorizePerRun: 100,
   memoryMatches: 5,
   minConfidence: 0.8,
-  maxProposalsPerRun: 3,
+  maxProposalsPerRun: 5,
+  maxCallsPerTool: 4,
+  maxChangePercent: 50,
+  promptTextLimit: 200,
   embeddingBackfillBatch: 50,
 } as const;
 

@@ -62,7 +62,7 @@ export type AgentStore = {
   listLines(budgetId: string): Promise<StoredLine[]>;
   transactionsBetween(start: string, end: string): Promise<StoredTransaction[]>;
   insertProposal(proposal: Omit<StoredProposal, "id" | "status" | "tenantId">): Promise<StoredProposal>;
-  recordAgentAudit(entity: string, entityId: string, metadata: Record<string, string | number>): Promise<void>;
+  recordAgentAudit(entity: string, entityId: string, metadata: Record<string, string | number>, action?: string): Promise<void>;
   listUncategorized(limit: number): Promise<StoredTransaction[]>;
   listTransactionsByIds(ids: readonly string[]): Promise<StoredTransaction[]>;
   setAgentCategory(id: string, category: string): Promise<void>;

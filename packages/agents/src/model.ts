@@ -4,6 +4,7 @@ import { agentLimits, anthropicModelId } from "./config";
 import type { ObjectRequest } from "./context";
 import { chatSystemPrompt } from "./prompts/chat";
 import { createChatTools } from "./tools/finance-tools";
+import { recordUsage } from "./usage";
 import type { AgentContext } from "./context";
 
 function anthropic() {
@@ -15,16 +16,25 @@ function anthropic() {
 }
 
 export async function completeObject(request: ObjectRequest): Promise<unknown> {
-  const result = await generateText({
-    model: anthropic(),
-    system: request.system,
-    prompt: request.prompt,
-    output: Output.object({ schema: request.schema, name: request.name }),
-    maxOutputTokens: agentLimits.maxOutputTokens,
-    timeout: agentLimits.timeoutMs,
-    maxRetries: 2,
-  });
-  return result.output;
+  await request.beforeModel?.();
+  let inputTokens = 0;
+  let outputTokens = 0;
+  try {
+    const result = await generateText({
+      model: anthropic(),
+      system: request.system,
+      prompt: request.prompt,
+      output: Output.object({ schema: request.schema, name: request.name }),
+      maxOutputTokens: agentLimits.maxOutputTokens,
+      timeout: agentLimits.timeoutMs,
+      maxRetries: 2,
+    });
+    inputTokens = result.totalUsage.inputTokens ?? 0;
+    outputTokens = result.totalUsage.outputTokens ?? 0;
+    return result.output;
+  } finally {
+    await request.onUsage?.({ inputTokens, outputTokens });
+  }
 }
 
 export async function streamChat(ctx: AgentContext, messages: UIMessage[], abortSignal: AbortSignal) {
@@ -46,6 +56,20 @@ export async function streamChat(ctx: AgentContext, messages: UIMessage[], abort
     maxOutputTokens: agentLimits.maxOutputTokens,
     timeout: agentLimits.timeoutMs,
     abortSignal,
-    maxRetries: 1,
+    maxRetries: 2,
+    prepareStep: async () => {
+      await ctx.beforeModel?.();
+      return {};
+    },
+    onStepFinish: async (step) => {
+      await recordUsage(ctx, {
+        name: "chat",
+        inputTokens: step.usage.inputTokens ?? 0,
+        outputTokens: step.usage.outputTokens ?? 0,
+      });
+    },
+    onError: async () => {
+      await recordUsage(ctx, { name: "chat", inputTokens: 0, outputTokens: 0 });
+    },
   });
 }
