@@ -86,6 +86,18 @@ The dashboard passes the server’s current UTC date into the pure finance funct
 
 `pnpm seed` exits unless `ALLOW_DEMO_SEED=true`, and it also exits when `SEED_ENV` or `VERCEL_ENV` is `production`. It uses the service role only to confirm the demo user, then writes the budget and transactions with that user’s session so RLS applies. The Playwright smoke test is not part of CI. It skips unless `E2E_EMAIL` and `E2E_PASSWORD` are set.
 
+## 2026-12-13 — Conversational budget builder
+
+The revised Day 3 flow interviews the person, drafts a `BudgetPlan`, and writes a budget only after approval. Migration numbers continue at `0011`. `0006` already created `agent_runs`, `agent_messages`, and reallocation-shaped `action_proposals`, so this migration adds `intake_profiles`, `chat_threads`, and the `create_budget` / `update_budget_plan` kinds instead of replacing those tables.
+
+`agent_messages.content` stays text. Structured UI parts are stored in a new `parts` jsonb column. Reallocation rows keep their amount columns and `kind = 'reallocate'`. A create-budget row stores the plan in `after` and leaves the reallocation columns null. `apply_create_budget` is security invoker: it re-checks that the proposal is pending and the caller is an owner or admin, inserts the budget and lines, then marks the proposal applied. A second call returns the existing budget id. `apply_proposal` still moves money for reallocations.
+
+Every plan amount is produced by `buildBudgetPlan` in `packages/shared`. The planner model may rewrite rationales only. If fixed costs exceed income, the draft tool returns that error and does not show a plan. `ask_user` has no server `execute`; the chat form returns the tool result. Viewers do not get intake, draft, review, categorize, or proposal tools.
+
+Background jobs still reach the database only through `adminDb(tenantId)`. The Monday analysis, categorize batch, and embedding backfill functions already use that helper. `CATEGORIZER_MODEL` overrides the model for categorization only. `ANTHROPIC_MODEL` remains the supervisor default (`claude-sonnet-5-5`).
+
+`update_budget_plan` is reserved in the check constraint. Small edits of an existing budget still go through `propose_budget_change` or the direct line editor, which writes `audit_log` and is not an agent action.
+
 ## Leaked-password protection
 
 After the migration, the Supabase security advisor reported no critical findings. It reported one warning: leaked-password protection is disabled. That is an Auth setting in the project dashboard (HaveIBeenPwned), not a schema change, so it is left for the project owner to enable.
