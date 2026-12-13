@@ -68,19 +68,32 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
         .insert({ ...proposalToRow(tenantId, proposal), status: "pending" })
         .select("id, tenant_id, budget_id, from_category, to_category, amount_cents, from_before, from_after, to_before, to_after, reason, status")
         .single();
-      if (result.error || !result.data) throw new Error(result.error?.message ?? "proposal failed");
+      const row = result.data;
+      if (
+        result.error ||
+        !row?.budget_id ||
+        !row.from_category ||
+        !row.to_category ||
+        row.amount_cents === null ||
+        row.from_before === null ||
+        row.from_after === null ||
+        row.to_before === null ||
+        row.to_after === null
+      ) {
+        throw new Error(result.error?.message ?? "proposal failed");
+      }
       return {
-        id: result.data.id,
-        tenantId: result.data.tenant_id,
-        budgetId: result.data.budget_id,
-        fromCategory: result.data.from_category,
-        toCategory: result.data.to_category,
-        amountCents: result.data.amount_cents,
-        fromBefore: result.data.from_before,
-        fromAfter: result.data.from_after,
-        toBefore: result.data.to_before,
-        toAfter: result.data.to_after,
-        reason: result.data.reason,
+        id: row.id,
+        tenantId: row.tenant_id,
+        budgetId: row.budget_id,
+        fromCategory: row.from_category,
+        toCategory: row.to_category,
+        amountCents: row.amount_cents,
+        fromBefore: row.from_before,
+        fromAfter: row.from_after,
+        toBefore: row.to_before,
+        toAfter: row.to_after,
+        reason: row.reason,
         status: "pending",
       };
     },

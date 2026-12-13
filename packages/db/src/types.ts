@@ -365,6 +365,7 @@ export type Database = {
           name: string;
           period_end: string;
           period_start: string;
+          savings_goal_cents: number;
           tenant_id: string;
           updated_at: string;
         };
@@ -376,6 +377,7 @@ export type Database = {
           name: string;
           period_end: string;
           period_start: string;
+          savings_goal_cents?: number;
           tenant_id: string;
           updated_at?: string;
         };
@@ -387,6 +389,7 @@ export type Database = {
           name?: string;
           period_end?: string;
           period_start?: string;
+          savings_goal_cents?: number;
           tenant_id?: string;
           updated_at?: string;
         };
@@ -400,6 +403,7 @@ export type Database = {
           created_at: string;
           id: string;
           locked: boolean;
+          rationale: string | null;
           tenant_id: string;
           updated_at: string;
         };
@@ -410,6 +414,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           locked?: boolean;
+          rationale?: string | null;
           tenant_id: string;
           updated_at?: string;
         };
@@ -420,6 +425,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           locked?: boolean;
+          rationale?: string | null;
           tenant_id?: string;
           updated_at?: string;
         };
@@ -500,83 +506,174 @@ export type Database = {
       agent_runs: {
         Row: {
           created_at: string;
+          error: string | null;
           id: string;
           input_tokens: number;
           kind: string;
           output_tokens: number;
+          status: string;
           summary: string;
           tenant_id: string;
+          thread_id: string | null;
           user_id: string | null;
         };
         Insert: {
           created_at?: string;
+          error?: string | null;
           id?: string;
           input_tokens?: number;
           kind: string;
           output_tokens?: number;
+          status?: string;
           summary?: string;
           tenant_id: string;
+          thread_id?: string | null;
           user_id?: string | null;
         };
         Update: {
           created_at?: string;
+          error?: string | null;
           id?: string;
           input_tokens?: number;
           kind?: string;
           output_tokens?: number;
+          status?: string;
           summary?: string;
           tenant_id?: string;
+          thread_id?: string | null;
           user_id?: string | null;
         };
         Relationships: [];
       };
       agent_messages: {
-        Row: { content: string; created_at: string; id: string; role: string; run_id: string; tenant_id: string };
-        Insert: { content: string; created_at?: string; id?: string; role: string; run_id: string; tenant_id: string };
-        Update: { content?: string; created_at?: string; id?: string; role?: string; run_id?: string; tenant_id?: string };
+        Row: {
+          content: string;
+          created_at: string;
+          id: string;
+          parts: Json | null;
+          role: string;
+          run_id: string;
+          tenant_id: string;
+          thread_id: string | null;
+        };
+        Insert: {
+          content: string;
+          created_at?: string;
+          id?: string;
+          parts?: Json | null;
+          role: string;
+          run_id: string;
+          tenant_id: string;
+          thread_id?: string | null;
+        };
+        Update: {
+          content?: string;
+          created_at?: string;
+          id?: string;
+          parts?: Json | null;
+          role?: string;
+          run_id?: string;
+          tenant_id?: string;
+          thread_id?: string | null;
+        };
+        Relationships: [];
+      };
+      chat_threads: {
+        Row: { created_at: string; id: string; tenant_id: string; title: string; updated_at: string; user_id: string };
+        Insert: { created_at?: string; id?: string; tenant_id: string; title?: string; updated_at?: string; user_id: string };
+        Update: { created_at?: string; id?: string; tenant_id?: string; title?: string; updated_at?: string; user_id?: string };
+        Relationships: [];
+      };
+      intake_profiles: {
+        Row: {
+          created_at: string;
+          data: Json;
+          id: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          data?: Json;
+          id?: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          data?: Json;
+          id?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
         Relationships: [];
       };
       action_proposals: {
         Row: {
-          amount_cents: number;
-          budget_id: string;
+          after: Json | null;
+          amount_cents: number | null;
+          before: Json | null;
+          budget_id: string | null;
           created_at: string;
           decided_at: string | null;
           decided_by: string | null;
-          from_after: number;
-          from_before: number;
-          from_category: string;
+          from_after: number | null;
+          from_before: number | null;
+          from_category: string | null;
           id: string;
+          kind: string;
           reason: string;
+          reasoning: string | null;
           status: string;
           tenant_id: string;
-          to_after: number;
-          to_before: number;
-          to_category: string;
+          to_after: number | null;
+          to_before: number | null;
+          to_category: string | null;
         };
         Insert: {
-          amount_cents: number;
-          budget_id: string;
+          after?: Json | null;
+          amount_cents?: number | null;
+          before?: Json | null;
+          budget_id?: string | null;
           created_at?: string;
           decided_at?: string | null;
           decided_by?: string | null;
-          from_after: number;
-          from_before: number;
-          from_category: string;
+          from_after?: number | null;
+          from_before?: number | null;
+          from_category?: string | null;
           id?: string;
+          kind?: string;
           reason: string;
+          reasoning?: string | null;
           status?: string;
           tenant_id: string;
-          to_after: number;
-          to_before: number;
-          to_category: string;
+          to_after?: number | null;
+          to_before?: number | null;
+          to_category?: string | null;
         };
         Update: {
-          amount_cents?: number;
-          budget_id?: string;
+          after?: Json | null;
+          amount_cents?: number | null;
+          before?: Json | null;
+          budget_id?: string | null;
           decided_at?: string | null;
           decided_by?: string | null;
+          from_after?: number | null;
+          from_before?: number | null;
+          from_category?: string | null;
+          kind?: string;
+          reason?: string;
+          reasoning?: string | null;
           status?: string;
+          to_after?: number | null;
+          to_before?: number | null;
+          to_category?: string | null;
         };
         Relationships: [];
       };
@@ -592,6 +689,7 @@ export type Database = {
     };
     Functions: {
       accept_invite: { Args: { invite_id: string }; Returns: string };
+      apply_create_budget: { Args: { _proposal_id: string }; Returns: string };
       apply_proposal: { Args: { _id: string }; Returns: string };
       expire_old_proposals: { Args: { _tenant: string }; Returns: number };
       reject_proposal: { Args: { _id: string }; Returns: string };
