@@ -7,6 +7,8 @@ export type ObjectRequest = {
   system: string;
   prompt: string;
   schema: z.ZodType;
+  modelId?: string;
+  maxOutputTokens?: number;
   beforeModel?: () => Promise<void>;
   onUsage?: (usage: { inputTokens: number; outputTokens: number }) => Promise<void> | void;
 };
@@ -16,6 +18,8 @@ export type AgentContext = {
   userId: string;
   role: MemberRole;
   today: string;
+  threadId?: string;
+  runId?: string;
   db: AgentStore;
   completeObject?: (request: ObjectRequest) => Promise<unknown>;
   persistUsage?: (usage: { name: string; inputTokens: number; outputTokens: number }) => Promise<void>;

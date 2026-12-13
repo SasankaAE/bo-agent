@@ -41,6 +41,7 @@ export {
   type BudgetPlanLine,
   type Completeness,
   type IntakeProfile,
+  type PlanCheck,
   type PlanDiff,
   type PlanProposal,
 } from "./budget-plan";

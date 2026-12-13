@@ -13,6 +13,8 @@ import type { AgentContext } from "../context";
 import { sanitizeUntrusted } from "../guard";
 import { planBudgetChange } from "./budget-change";
 import { categorizeTransactions } from "../agents/categorizer";
+import { reserveTool } from "./limits";
+import { draftBudgetPlanTool, getIntakeTool, intakeStepTool, proposeBudgetPlanTool, reviewBudgetPlanTool, saveIntakeTool } from "./plan-tools";
 
 const dateField = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Calendar date as YYYY-MM-DD");
 
@@ -22,29 +24,6 @@ function fail(error: string) {
 
 function noteSuspicious(ctx: AgentContext) {
   console.info("security_flag", { tenantId: ctx.tenantId, count: 1 });
-}
-
-async function guardCall(ctx: AgentContext, toolName: string) {
-  if ((toolName === "propose_budget_change" || toolName === "categorize") && ctx.role === "viewer") {
-    console.info("security_event", { tenantId: ctx.tenantId, tool: toolName, count: 1 });
-    return fail("Viewers cannot propose budget changes.");
-  }
-  const run = ctx.run;
-  if (!run) return null;
-  if (Date.now() - run.startedAt > agentLimits.timeoutMs) {
-    return fail("This run reached its time limit.");
-  }
-  const count = run.calls[toolName] ?? 0;
-  if (count >= agentLimits.maxCallsPerTool) {
-    return fail("That tool was used too many times.");
-  }
-  run.calls[toolName] = count + 1;
-  if (toolName === "propose_budget_change") {
-    if (run.proposals >= agentLimits.maxProposalsPerRun) {
-      return fail("This run already created its proposal limit.");
-    }
-  }
-  return null;
 }
 
 export function queryTransactionsTool(ctx: AgentContext) {
@@ -68,7 +47,7 @@ export function queryTransactionsTool(ctx: AgentContext) {
       maxAmountCents?: number;
       limit: number;
     }) => {
-      const blocked = await guardCall(ctx, "query_transactions");
+      const blocked = await reserveTool(ctx, "query_transactions");
       if (blocked) return blocked;
       try {
         const rows = await ctx.db.queryTransactions({ ...input, limit: Math.min(input.limit, agentLimits.maxRows) });
@@ -211,7 +190,7 @@ export function categorizeTool(ctx: AgentContext) {
       ids: z.array(z.string().uuid()).min(1).max(agentLimits.categorizeBatchSize).describe("Transaction ids in this workspace"),
     }),
     execute: async (input: { ids: string[] }) => {
-      const blocked = await guardCall(ctx, "categorize");
+      const blocked = await reserveTool(ctx, "categorize");
       if (blocked) return blocked;
       const found = await ctx.db.listTransactionsByIds(input.ids);
       if (found.length !== new Set(input.ids).size) return fail("not found");
@@ -231,7 +210,7 @@ export function proposeBudgetChangeTool(ctx: AgentContext) {
       reason: z.string().trim().min(1).max(200).describe("Short reason shown to the person approving the change"),
     }),
     execute: async (input: { budgetId: string; fromCategory: string; toCategory: string; amountCents: number; reason: string }) => {
-      const blocked = await guardCall(ctx, "propose_budget_change");
+      const blocked = await reserveTool(ctx, "propose_budget_change");
       if (blocked) return blocked;
       try {
         const lines = await ctx.db.listLines(input.budgetId);
@@ -293,6 +272,13 @@ export function createChatTools(ctx: AgentContext) {
     forecast: forecastTool(ctx),
     suggest_reallocation: reallocationTool(ctx),
     categorize: categorizeTool(ctx),
+    categorize_transactions: categorizeTool(ctx),
     propose_budget_change: proposeBudgetChangeTool(ctx),
+    get_intake_profile: getIntakeTool(ctx),
+    save_intake_answers: saveIntakeTool(ctx),
+    run_intake_step: intakeStepTool(ctx),
+    draft_budget_plan: draftBudgetPlanTool(ctx),
+    review_budget_plan: reviewBudgetPlanTool(ctx),
+    propose_budget_plan: proposeBudgetPlanTool(ctx),
   };
 }

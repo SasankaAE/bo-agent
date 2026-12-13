@@ -1,7 +1,10 @@
-import type { AgentStore, StoredBudget, StoredLine, StoredProposal, StoredTransaction, TransactionQuery } from "../store";
+import type { BudgetPlan, IntakeProfile } from "@bo/shared";
+import type { AgentKind, AgentStore, StoredBudget, StoredIntake, StoredLine, StoredPlanProposal, StoredProposal, StoredTransaction, TransactionQuery } from "../store";
 
 export class MemoryStore implements AgentStore {
   proposals: StoredProposal[] = [];
+  planProposals: StoredPlanProposal[] = [];
+  intake: StoredIntake | null = null;
   audits: { entityId: string }[] = [];
   runs: { id: string; kind: string; summary: string; createdAt: string }[] = [];
   messages: { id: string; runId: string; role: "user" | "assistant"; content: string }[] = [];
@@ -80,11 +83,33 @@ export class MemoryStore implements AgentStore {
     return [];
   }
 
-  async insertRun(input: { kind: "chat" | "analyst" | "categorizer"; summary: string }) {
+  async getIntake() {
+    return this.intake;
+  }
+
+  async saveIntake(data: IntakeProfile, status: "draft" | "complete") {
+    this.intake = { id: this.intake?.id ?? "intake-1", data, status };
+    return this.intake;
+  }
+
+  async insertPlanProposal(input: { after: BudgetPlan; reasoning: string }) {
+    const stored: StoredPlanProposal = {
+      id: `plan-${this.planProposals.length + 1}`,
+      kind: "create_budget",
+      status: "pending",
+      reasoning: input.reasoning,
+    };
+    this.planProposals.push(stored);
+    return stored;
+  }
+
+  async insertRun(input: { kind: AgentKind; summary: string }) {
     const id = `run-${this.runs.length + 1}`;
     this.runs.push({ id, kind: input.kind, summary: input.summary, createdAt: "2026-12-11T00:00:00Z" });
     return { id };
   }
+
+  async updateRun() {}
 
   async insertMessage(runId: string, role: "user" | "assistant", content: string) {
     this.messages.push({ id: `message-${this.messages.length + 1}`, runId, role, content });

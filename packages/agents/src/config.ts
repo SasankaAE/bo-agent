@@ -3,8 +3,11 @@ export const defaultEmbeddingModel = "text-embedding-3-small";
 export const embeddingDimensions = 1536;
 
 export const agentLimits = {
-  maxSteps: 8,
+  maxSteps: 10,
   maxOutputTokens: 1200,
+  specialistOutputTokens: 800,
+  specialistSteps: 1,
+  maxRepairAttempts: 2,
   timeoutMs: 30_000,
   maxRows: 200,
   maxDescriptionLength: 80,
@@ -28,4 +31,8 @@ export function anthropicModelId(): string {
 
 export function embeddingModelId(): string {
   return process.env.EMBEDDING_MODEL?.trim() || defaultEmbeddingModel;
+}
+
+export function categorizerModelId(): string {
+  return process.env.CATEGORIZER_MODEL?.trim() || anthropicModelId();
 }

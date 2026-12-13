@@ -1,3 +1,5 @@
+import type { BudgetPlan, IntakeProfile } from "@bo/shared";
+
 export type StoredTransaction = {
   id: string;
   tenantId: string;
@@ -56,6 +58,21 @@ export type MemoryMatch = {
   category: string;
 };
 
+export type AgentKind = "chat" | "analyst" | "categorizer" | "intake" | "planner" | "reviewer" | "supervisor";
+
+export type StoredIntake = {
+  id: string;
+  data: IntakeProfile;
+  status: "draft" | "complete";
+};
+
+export type StoredPlanProposal = {
+  id: string;
+  kind: "create_budget";
+  status: "pending";
+  reasoning: string;
+};
+
 export type AgentStore = {
   queryTransactions(query: TransactionQuery): Promise<StoredTransaction[]>;
   listBudgets(): Promise<StoredBudget[]>;
@@ -70,8 +87,19 @@ export type AgentStore = {
   matchMemory(embedding: readonly number[], limit: number): Promise<MemoryMatch[]>;
   saveEmbedding(description: string, embedding: readonly number[]): Promise<void>;
   listMissingEmbeddings(limit: number): Promise<{ description: string }[]>;
-  insertRun(input: { kind: "chat" | "analyst" | "categorizer"; summary: string; inputTokens: number; outputTokens: number }): Promise<{ id: string }>;
-  insertMessage(runId: string, role: "user" | "assistant", content: string): Promise<void>;
+  getIntake(): Promise<StoredIntake | null>;
+  saveIntake(data: IntakeProfile, status: "draft" | "complete"): Promise<StoredIntake>;
+  insertPlanProposal(input: { after: BudgetPlan; reasoning: string }): Promise<StoredPlanProposal>;
+  insertRun(input: {
+    kind: AgentKind;
+    summary: string;
+    inputTokens: number;
+    outputTokens: number;
+    threadId?: string;
+    status?: "running" | "completed" | "failed" | "aborted";
+  }): Promise<{ id: string }>;
+  updateRun(id: string, patch: { inputTokens: number; outputTokens: number; status: "completed" | "failed" | "aborted"; error?: string | null }): Promise<void>;
+  insertMessage(runId: string, role: "user" | "assistant", content: string, extra?: { threadId?: string; parts?: unknown }): Promise<void>;
   listRuns(kind: "chat" | "analyst"): Promise<{ id: string; summary: string; createdAt: string }[]>;
   listMessages(runId: string): Promise<{ id: string; role: "user" | "assistant"; content: string }[]>;
 };

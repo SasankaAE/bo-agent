@@ -30,13 +30,18 @@ const secretPatterns = [
   /sb_secret_[a-zA-Z0-9_-]{8,}/g,
 ];
 
+export function numbersAreGrounded(text: string, source: string): boolean {
+  const found = text.match(/\d[\d,]*(?:\.\d+)?/g) ?? [];
+  return found.every((value) => source.includes(value) || source.includes(value.replaceAll(",", "")));
+}
+
 export function guardOutput(text: string, proposals: number): string {
   let next = text;
   for (const pattern of secretPatterns) {
     next = next.replace(pattern, "[redacted]");
   }
   next = next.replace(/You are the budget analyst for the signed-in workspace only\./g, "[redacted]");
-  if (/\b(i |we )?(have )?(changed|updated|applied) (the |your )?budget\b/i.test(next)) {
+  if (/\b((i |we )?(have )?(changed|updated|applied|created|saved) (the |your )?budget|budget was (created|changed|updated|applied|saved))\b/i.test(next)) {
     next = "I cannot change a budget. A proposal waits for a person to approve it.";
   }
   if (proposals > 0 && !next.includes("approval")) {
