@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { guardTenantPage } from "@/actions/tenant";
 import { BudgetEditor } from "@/components/budget-editor";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { BudgetMetaForm } from "@/components/budget-meta-form";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,8 +24,8 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
     .order("category");
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">{budget.name}</h1>
+    <SecondaryPage title={budget.name} description={`${budget.period_start} to ${budget.period_end} · ${budget.currency}`}>
+      <div className="space-y-6">
       <BudgetMetaForm
         budget={{
           id: budget.id,
@@ -46,6 +47,7 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
           locked: line.locked,
         }))}
       />
-    </div>
+      </div>
+    </SecondaryPage>
   );
 }

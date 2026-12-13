@@ -3,6 +3,7 @@ import {
   amountForRange,
   buildBudgetPlan,
   completeness,
+  largestRemainder,
   diffPlan,
   intakeProfileSchema,
   mergeIntake,
@@ -24,6 +25,7 @@ function family(): IntakeProfile {
     debts: [{ label: "Card", balance: 80_000, minimumPayment: 5_000, frequency: "monthly" }],
     goals: [{ label: "Emergency fund", targetAmount: 100_000, targetDate: "2027-06-01", priority: "high" }],
     constraints: { lockedCategories: ["Housing"], minPerCategory: { Transport: 2_000 }, savingsTargetPct: 10 },
+    intakeConfirmed: true,
     householdSize: 4,
     notes: "School fees in the fall",
   });
@@ -31,7 +33,7 @@ function family(): IntakeProfile {
 
 describe("completeness", () => {
   it("lists every missing field and accepts a finished profile", () => {
-    expect(completeness({}).missing).toEqual(["currency", "period", "incomeSources"]);
+    expect(completeness({}).missing).toEqual(["currency", "period", "incomeSources", "fixedExpenses", "savings", "intakeConfirmed"]);
     expect(completeness(family())).toEqual({ complete: true, missing: [] });
   });
 
@@ -43,7 +45,7 @@ describe("completeness", () => {
       fixedExpenses: [{ label: "Rent", amount: 1 }],
     });
     expect(custom.complete).toBe(false);
-    expect(custom.missing).toEqual(["periodStart", "periodEnd", "incomeSources", "fixedExpenses"]);
+    expect(custom.missing).toEqual(["periodStart", "periodEnd", "incomeSources", "fixedExpenses", "savings", "intakeConfirmed"]);
   });
 });
 
@@ -91,6 +93,9 @@ describe("validateBudgetPlan", () => {
       currency: "USD",
       period: "monthly",
       incomeSources: [{ label: "None", amount: 0, frequency: "monthly" }],
+      fixedExpenses: [],
+      constraints: { savingsTargetPct: 0 },
+      intakeConfirmed: true,
     });
     const built = buildBudgetPlan(profile, today);
     expect(built.ok).toBe(true);
@@ -105,6 +110,8 @@ describe("validateBudgetPlan", () => {
       period: "monthly",
       incomeSources: [{ label: "Stipend", amount: 10_000, frequency: "monthly" }],
       fixedExpenses: [{ label: "Rent", amount: 40_000, frequency: "monthly", category: "Housing" }],
+      constraints: { savingsTargetPct: 0 },
+      intakeConfirmed: true,
     });
     const built = buildBudgetPlan(profile, today);
     expect(built.ok).toBe(false);
@@ -161,12 +168,22 @@ describe("validateBudgetPlan", () => {
         { label: "Contract", amount: 100, frequency: "weekly" },
         { label: "Bonus", amount: 5_000, frequency: "once" },
       ],
+      fixedExpenses: [],
+      constraints: { savingsTargetPct: 0 },
+      intakeConfirmed: true,
     });
     const built = buildBudgetPlan(profile, today);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(built.plan.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(442 + 5_000);
     expect(validateBudgetPlan(built.plan, profile).warnings.some((warning) => warning.includes("rounded"))).toBe(true);
+  });
+});
+
+describe("largestRemainder", () => {
+  it("splits leftover cents so the shares sum exactly", () => {
+    const shares = largestRemainder(100, [30, 15, 10, 8, 5, 5, 8, 9, 10]);
+    expect(shares.reduce((sum, value) => sum + value, 0)).toBe(100);
   });
 });
 
@@ -184,11 +201,15 @@ describe("plan helpers", () => {
       savingsGoal: built.plan.savingsGoal + 100,
       lines: built.plan.lines.map((line) => (line.category === "Food" ? { ...line, amount: line.amount + 100 } : line)),
     };
-    expect(diffPlan(built.plan, after).changes).toEqual([{ category: "Food", before: 40_000, after: 40_100 }]);
+    const food = built.plan.lines.find((line) => line.category === "Food");
+    expect(diffPlan(built.plan, after).changes).toEqual([{ category: "Food", before: food?.amount ?? 0, after: (food?.amount ?? 0) + 100 }]);
   });
 
   it("merges intake answers without dropping earlier fields", () => {
-    const merged = mergeIntake({ currency: "USD" }, { period: "weekly", incomeSources: [{ label: "Pay", amount: 20_000, frequency: "weekly" }] });
+    const merged = mergeIntake(
+      { currency: "USD", fixedExpenses: [], constraints: { savingsTargetPct: 0 }, intakeConfirmed: true },
+      { period: "weekly", incomeSources: [{ label: "Pay", amount: 20_000, frequency: "weekly" }] },
+    );
     expect(merged.currency).toBe("USD");
     expect(merged.period).toBe("weekly");
     expect(completeness(merged).complete).toBe(true);

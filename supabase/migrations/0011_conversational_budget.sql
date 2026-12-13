@@ -174,7 +174,7 @@ $$;
 create or replace function public.apply_create_budget(_proposal_id uuid)
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare

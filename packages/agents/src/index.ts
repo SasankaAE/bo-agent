@@ -1,4 +1,15 @@
-export { agentLimits, anthropicModelId, categorizerModelId, defaultAnthropicModel, defaultEmbeddingModel, embeddingDimensions, embeddingModelId } from "./config";
+export {
+  agentLimits,
+  anthropicModelId,
+  categorizerModelId,
+  activeChatModelId,
+  chatModelId,
+  defaultAnthropicModel,
+  defaultXaiChatModel,
+  defaultEmbeddingModel,
+  embeddingDimensions,
+  embeddingModelId,
+} from "./config";
 export type { AgentContext } from "./context";
 export { embedText, embedTexts } from "./embeddings";
 export { completeObject, streamChat } from "./model";

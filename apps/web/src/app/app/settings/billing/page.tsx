@@ -2,6 +2,7 @@ import Link from "next/link";
 import { plans } from "@bo/shared";
 import { guardTenantPage } from "@/actions/tenant";
 import { BillingActions } from "@/components/billing-actions";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { createClient } from "@/lib/supabase/server";
 import { monthWindow } from "@/lib/quota";
 
@@ -29,8 +30,8 @@ export default async function BillingPage({
   const tokens = (usage ?? []).reduce((sum, row) => sum + Number(row.input_tokens) + Number(row.output_tokens), 0);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">Billing</h1>
+    <SecondaryPage title="Billing">
+      <div className="space-y-6">
       <BillingActions
         plan={planName}
         status={subscription?.status ?? "active"}
@@ -61,6 +62,7 @@ export default async function BillingPage({
       <p className="text-sm">
         <Link className="text-primary" href="/app/settings/usage">Usage this month</Link>
       </p>
-    </div>
+      </div>
+    </SecondaryPage>
   );
 }

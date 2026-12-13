@@ -1,10 +1,19 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
+import { activeChatModelId, anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
 import { LimitError } from "@bo/shared";
 import { insertUsageEvent } from "@/inngest/admin-db";
 import { AppError, errorResponse, reportError } from "@/lib/errors";
+
+function supabaseFailureMessage(error: { message?: string; code?: string; details?: string }): string {
+  const parts = [error.message, error.details, error.code].filter(Boolean).join(" ");
+  if (parts.includes("chat_threads") || error.code === "42P01" || error.code === "PGRST205") {
+    return "Chat needs database migration 0011_conversational_budget on this Supabase project (chat_threads is missing).";
+  }
+  return "That conversation could not be opened.";
+}
 import { enforceModelLimit } from "@/lib/quota";
+import { isChatStreamAbort } from "@/lib/chat/abort";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, TenantAccessError } from "@/lib/tenant";
 
@@ -56,7 +65,7 @@ export async function POST(request: Request) {
         insertUsageEvent(context.tenantId, {
           userId: context.user.id,
           kind: usage.name,
-          model: anthropicModelId(),
+          model: activeChatModelId(),
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,
         }),
@@ -68,13 +77,14 @@ export async function POST(request: Request) {
             insertUsageEvent(context.tenantId, {
               userId: context.user.id,
               kind: request.name,
-              model: anthropicModelId(),
+              model: request.modelId ?? anthropicModelId(),
               inputTokens: usage.inputTokens,
               outputTokens: usage.outputTokens,
             }),
         }),
     };
-    const summary = textOf([...messages].reverse().find((message) => message.role === "user") ?? messages[0]!).slice(0, 160) || "Budget chat";
+    const anchor = [...messages].reverse().find((message) => message.role === "user") ?? messages[0];
+    const summary = (anchor ? textOf(anchor) : "").slice(0, 160) || "Budget chat";
     const thread = await supabase.from("chat_threads").upsert(
       {
         id: parsed.data.id,
@@ -84,7 +94,10 @@ export async function POST(request: Request) {
       },
       { onConflict: "id" },
     );
-    if (thread.error) return errorResponse(new AppError("VALIDATION", "That conversation could not be opened."));
+    if (thread.error) {
+      reportError(thread.error, { route: "chat", stage: "thread_upsert" });
+      return errorResponse(new AppError("PROVIDER_ERROR", supabaseFailureMessage(thread.error)));
+    }
     const run = await db.insertRun({
       kind: "chat",
       summary,
@@ -99,6 +112,7 @@ export async function POST(request: Request) {
     return result.toUIMessageStreamResponse({
       originalMessages: messages,
       onError: (error) => {
+        if (isChatStreamAbort(error)) return "";
         reportError(error, { route: "chat" });
         return "The analyst could not finish that reply. Try again.";
       },
@@ -127,6 +141,9 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (isChatStreamAbort(error)) {
+      return new Response(null, { status: 499 });
+    }
     if (error instanceof TenantAccessError) {
       return errorResponse(new AppError(error.code === "UNAUTHENTICATED" ? "UNAUTHENTICATED" : "FORBIDDEN"));
     }

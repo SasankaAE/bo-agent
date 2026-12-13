@@ -1,4 +1,6 @@
 export const defaultAnthropicModel = "claude-sonnet-5-5";
+/** xAI model for `/api/chat` streaming (see https://docs.x.ai/docs/models). */
+export const defaultXaiChatModel = "grok-4.7";
 export const defaultEmbeddingModel = "text-embedding-3-small";
 export const embeddingDimensions = 1536;
 
@@ -27,6 +29,17 @@ export const agentLimits = {
 
 export function anthropicModelId(): string {
   return process.env.ANTHROPIC_MODEL?.trim() || defaultAnthropicModel;
+}
+
+export function chatModelId(): string {
+  const raw = process.env.XAI_CHAT_MODEL?.trim() || defaultXaiChatModel;
+  if (raw === "grok-4-7") return defaultXaiChatModel;
+  return raw;
+}
+
+/** Model id recorded in usage events for the interactive chat stream. */
+export function activeChatModelId(): string {
+  return process.env.XAI_API_KEY?.trim() ? chatModelId() : anthropicModelId();
 }
 
 export function embeddingModelId(): string {

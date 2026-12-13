@@ -12,6 +12,7 @@ function profile(): IntakeProfile {
     incomeSources: [{ label: "Salary", amount: 300_000, frequency: "monthly" }],
     fixedExpenses: [{ label: "Rent", amount: 120_000, frequency: "monthly", category: "Housing" }],
     constraints: { lockedCategories: ["Housing"], savingsTargetPct: 10 },
+    intakeConfirmed: true,
   });
 }
 

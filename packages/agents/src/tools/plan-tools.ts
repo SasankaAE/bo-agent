@@ -46,6 +46,9 @@ export function saveIntakeTool(ctx: AgentContext) {
       if (blocked) return blocked;
       const parsed = intakeProfileSchema.safeParse(input.profile);
       if (!parsed.success) return fail("Those answers are not valid intake fields.");
+      if (parsed.data.incomeSources?.some((source) => source.label && /^\d+$/.test(source.label.trim()))) {
+        return fail("An income name cannot be only a number. Ask for the name again.");
+      }
       try {
         const current = await ctx.db.getIntake();
         const merged = cleanProfile(mergeIntake(current?.data ?? {}, parsed.data));

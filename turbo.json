@@ -19,6 +19,8 @@
         "DODO_PRO_PRODUCT_ID",
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_MODEL",
+        "XAI_API_KEY",
+        "XAI_CHAT_MODEL",
         "EMBEDDING_API_KEY",
         "EMBEDDING_MODEL",
         "INNGEST_EVENT_KEY",

@@ -44,18 +44,57 @@ export function nextIntakeQuestions(profile: IntakeProfile): AskUserInput | null
       ],
     };
   }
-  return {
-    questions: [
-      { id: "incomeLabel", prompt: "What should we call this income?", type: "text" },
-      { id: "incomeAmount", prompt: "How much is it, in cents?", type: "currency", min: 0, max: 1_000_000_000_000 },
-      {
-        id: "incomeFrequency",
-        prompt: "How often does that amount arrive?",
-        type: "single",
-        options: ["weekly", "biweekly", "semimonthly", "monthly", "annual", "once"],
-      },
-    ],
-  };
+  if (missing.includes("incomeSources")) {
+    return {
+      questions: [
+        { id: "incomeLabel", prompt: "What should we call this income?", type: "text" },
+        { id: "incomeAmount", prompt: "How much arrives each time?", type: "currency", min: 0, max: 1_000_000_000_000 },
+        {
+          id: "incomeFrequency",
+          prompt: "How often does that amount arrive?",
+          type: "single",
+          options: ["weekly", "biweekly", "semimonthly", "monthly", "annual", "once"],
+        },
+      ],
+    };
+  }
+  if (missing.includes("fixedExpenses")) {
+    return {
+      questions: [
+        {
+          id: "fixedExpenses",
+          prompt: "Do you have fixed costs such as rent?",
+          type: "single",
+          options: ["None", "I will list them next"],
+        },
+      ],
+    };
+  }
+  if (missing.includes("savings")) {
+    return {
+      questions: [
+        {
+          id: "savingsTargetPct",
+          prompt: "What percent of income should go to savings?",
+          type: "single",
+          options: ["0", "10", "20"],
+        },
+      ],
+    };
+  }
+  if (missing.includes("intakeConfirmed")) {
+    return {
+      questions: [
+        {
+          id: "intakeConfirmed",
+          prompt: "Confirm this intake before a plan is drafted?",
+          type: "single",
+          options: ["Confirm", "Edit"],
+        },
+      ],
+    };
+  }
+  return null;
 }
 
 export async function runIntakeStep(ctx: AgentContext, profile: IntakeProfile): Promise<AskUserInput | null> {

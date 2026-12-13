@@ -1,7 +1,8 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { createXai } from "@ai-sdk/xai";
 import { generateText, Output, streamText, stepCountIs, tool, convertToModelMessages, type UIMessage } from "ai";
 import { askUserInputSchema, askUserResultSchema } from "@bo/shared";
-import { agentLimits, anthropicModelId } from "./config";
+import { agentLimits, anthropicModelId, chatModelId } from "./config";
 import type { ObjectRequest } from "./context";
 import { chatSystemPrompt } from "./prompts/chat";
 import { createChatTools } from "./tools/finance-tools";
@@ -14,6 +15,14 @@ function anthropic(modelId = anthropicModelId()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
   return createAnthropic({ apiKey })(modelId);
+}
+
+function chatLanguageModel() {
+  const apiKey = process.env.XAI_API_KEY?.trim();
+  if (apiKey) {
+    return createXai({ apiKey }).chat(chatModelId());
+  }
+  return anthropic();
 }
 
 export async function completeObject(request: ObjectRequest): Promise<unknown> {
@@ -60,9 +69,9 @@ export async function streamChat(ctx: AgentContext, messages: UIMessage[], abort
     propose_budget_plan: tool(defined.propose_budget_plan),
   };
   return streamText({
-    model: anthropic(),
+    model: chatLanguageModel(),
     system: chatSystemPrompt(),
-    messages: await convertToModelMessages(messages, { tools }),
+    messages: await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),
     tools,
     stopWhen: stepCountIs(agentLimits.maxSteps),
     maxOutputTokens: agentLimits.maxOutputTokens,

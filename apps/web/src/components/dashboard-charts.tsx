@@ -76,18 +76,22 @@ export function DashboardCharts({
         <p className="sr-only">
           {slices.map((row) => `${row.category} ${fromCents(row.amountCents)}.`).join(" ")}
         </p>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie data={slices} dataKey="amountCents" nameKey="category" innerRadius={60} outerRadius={90}>
-                {slices.map((row, index) => (
-                  <Cell key={row.category} fill={index % 2 === 0 ? "#d6f25c" : "#7dcea0"} />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+        {slices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No categorized spending in this period yet.</p>
+        ) : (
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={slices} dataKey="amountCents" nameKey="category" innerRadius={60} outerRadius={90}>
+                  {slices.map((row, index) => (
+                    <Cell key={row.category} fill={index % 2 === 0 ? "#d6f25c" : "#7dcea0"} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </figure>
     </div>
   );

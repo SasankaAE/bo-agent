@@ -28,6 +28,7 @@ export {
   budgetPlanSchema,
   buildBudgetPlan,
   completeness,
+  largestRemainder,
   diffPlan,
   intakeProfileSchema,
   mergeIntake,

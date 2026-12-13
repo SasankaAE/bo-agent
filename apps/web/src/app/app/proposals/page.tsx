@@ -1,6 +1,7 @@
 import { canInvite } from "@bo/shared";
 import { guardTenantPage } from "@/actions/tenant";
 import { ProposalList, type ProposalCard } from "@/components/proposal-list";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { createClient } from "@/lib/supabase/server";
 
 const statuses = new Set(["pending", "approved", "rejected", "applied", "expired"]);
@@ -37,10 +38,8 @@ export default async function ProposalsPage({
   }));
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">Proposals</h1>
-      <p className="text-sm text-muted-foreground">An agent can only suggest a move. An owner or admin applies it once.</p>
+    <SecondaryPage title="Proposals" description="An agent can only suggest a move. An owner or admin applies it once.">
       <ProposalList proposals={proposals} status={status} focusId={params.id ?? null} canDecide={canInvite(context.role)} />
-    </div>
+    </SecondaryPage>
   );
 }
