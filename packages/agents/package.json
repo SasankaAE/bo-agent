@@ -12,6 +12,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.0",
     "@ai-sdk/openai": "^3.0.0",
+    "@ai-sdk/xai": "^3.0.156",
     "@bo/db": "workspace:*",
     "@bo/shared": "workspace:*",
     "@supabase/supabase-js": "^2.86.0",

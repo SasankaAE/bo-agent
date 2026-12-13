@@ -38,7 +38,7 @@ Day 1 `categories` stays as the small RLS fixture table. Budgets, budget lines, 
 
 Migration numbers continue at `0006` and `0007`. The Day 3 prompt referred to `0003` and `0004`, which already exist for tenant deletion and audit skipping.
 
-The installed AI SDK is v6. Structured model output uses `generateText` with `output.object`. Chat uses `streamText`, `stepCountIs(8)`, and `toUIMessageStreamResponse`. The default Claude model is `claude-sonnet-5-5`. Embeddings use OpenAI `text-embedding-3-small` (1536 dimensions) because Anthropic has no embeddings endpoint. `generateObject` from older SDK docs is not used.
+The installed AI SDK is v6. Structured model output uses `generateText` with `output.object`. Chat uses `streamText`, `stepCountIs(8)`, and `toUIMessageStreamResponse`. Interactive chat streams through xAI (`@ai-sdk/xai`) with default model `grok-4-7`, overridable via `XAI_CHAT_MODEL` and `XAI_API_KEY`. In-chat specialist `completeObject` calls and background jobs still use Anthropic (`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Embeddings use OpenAI `text-embedding-3-small` (1536 dimensions) because Anthropic has no embeddings endpoint. `generateObject` from older SDK docs is not used.
 
 Agents never update budget lines. `propose_budget_change` inserts a pending `action_proposals` row whose before and after amounts are read from the database, and the database constraint keeps the two-line total unchanged. `record_agent_audit` writes `actor_type = 'agent'` for a signed-in member. Scheduled jobs use the service role only through `adminDb(tenantId)`, which rejects a missing tenant id and filters every query by that id. Listing active tenant ids for the Monday fan-out is the one unscoped read, and it returns ids only.
 
@@ -86,6 +86,43 @@ The dashboard passes the server’s current UTC date into the pure finance funct
 
 `pnpm seed` exits unless `ALLOW_DEMO_SEED=true`, and it also exits when `SEED_ENV` or `VERCEL_ENV` is `production`. It uses the service role only to confirm the demo user, then writes the budget and transactions with that user’s session so RLS applies. The Playwright smoke test is not part of CI. It skips unless `E2E_EMAIL` and `E2E_PASSWORD` are set.
 
+## 2026-12-13 — Proposal approval failed with a status check
+
+Approving proposal `703e6927-6831-4639-8356-d7aa35abc1f6` on dev (`umqxzvvkziipswicjpvq`) did not create a budget. The row was `kind = create_budget`, `status = pending`, and `after.lines[0].amount` was integer cents (`220822`) against `budget_lines.amount_cents bigint` — not a decimal money column.
+
+A rolled-back `UPDATE … SET status = 'applied'` failed with Postgres `23514` / `action_proposals_status`. The live check only allowed `pending`, `approved`, and `rejected`. Migration `0008_approvals`, which adds `applied` and `expired`, is not in the applied migration list. `apply_create_budget` is `SECURITY DEFINER` with `EXECUTE` for `authenticated` (migrations `0013` and `0014`). There is no `action_proposals` UPDATE policy until `0015`, which also widens the status check. Earlier `not_found` and `permission denied for table action_proposals` came from `SECURITY INVOKER` plus `SELECT … FOR UPDATE` under RLS before those grants.
+
+The Server Action mapped unknown database errors to “The proposal could not be updated.” It now logs the Postgres message (proposal id and tenant id only) and sets the new budget cookie after a successful create.
+
+## 2026-12-13 — Conversational budget builder
+
+The revised Day 3 flow interviews the person, drafts a `BudgetPlan`, and writes a budget only after approval. Migration numbers continue at `0011`. `0006` already created `agent_runs`, `agent_messages`, and reallocation-shaped `action_proposals`, so this migration adds `intake_profiles`, `chat_threads`, and the `create_budget` / `update_budget_plan` kinds instead of replacing those tables.
+
+`agent_messages.content` stays text. Structured UI parts are stored in a new `parts` jsonb column. Reallocation rows keep their amount columns and `kind = 'reallocate'`. A create-budget row stores the plan in `after` and leaves the reallocation columns null. `apply_create_budget` is security invoker: it re-checks that the proposal is pending and the caller is an owner or admin, inserts the budget and lines, then marks the proposal applied. A second call returns the existing budget id. `apply_proposal` still moves money for reallocations.
+
+Every plan amount is produced by `buildBudgetPlan` in `packages/shared`. The planner model may rewrite rationales only. If fixed costs exceed income, the draft tool returns that error and does not show a plan. `ask_user` has no server `execute`; the chat form returns the tool result. Viewers do not get intake, draft, review, categorize, or proposal tools.
+
+Background jobs still reach the database only through `adminDb(tenantId)`. The Monday analysis, categorize batch, and embedding backfill functions already use that helper. `CATEGORIZER_MODEL` overrides the model for categorization only. `ANTHROPIC_MODEL` remains the supervisor default (`claude-sonnet-5-5`).
+
+`update_budget_plan` is reserved in the check constraint. Small edits of an existing budget still go through `propose_budget_change` or the direct line editor, which writes `audit_log` and is not an agent action.
+
 ## Leaked-password protection
 
 After the migration, the Supabase security advisor reported no critical findings. It reported one warning: leaked-password protection is disabled. That is an Auth setting in the project dashboard (HaveIBeenPwned), not a schema change, so it is left for the project owner to enable.
+
+## 2026-12-13 — Chat-first shell
+
+The signed-in app opens on chat at `/app`. A new thread gets a client-generated id and moves to `/app/chat/[threadId]` after the first user message so refreshes keep history. Finance pages (`/app/budgets`, transactions, import, proposals, billing, usage) stay as routes but render inside the same sidebar shell with **Back to chat**, not a top nav.
+
+The layout is a persistent three-pane frame on large screens: sidebar (threads and workspace links), centered chat (max width ~48rem), and a collapsible **live budget** panel. The panel reads `loadBudgetPanelSnapshot` on the server and uses the budget period for charts—no manual From/To filters on the home screen. Active budget is stored in the `bo_budget_id` httpOnly cookie via `setActiveBudget`. After proposal approval, `revalidatePath("/app", "layout")` refreshes the panel without remounting chat.
+
+On small screens the sidebar is a drawer and the budget panel is a bottom sheet toggled from the header. Structured tool results (plans, KPI-style tables, transactions, proposals) render as inline cards in `components/chat/*`; the model never prints a dashboard as prose.
+
+### UI pass (shadcn)
+
+The shell uses shadcn `SidebarProvider`, `Sheet` (mobile nav), `Drawer` (phone budget panel), and `ResizablePanelGroup` on `react-resizable-panels@2.x` (v4 expects a React `Activity` export not present on our React 19.2 build). Charts use shadcn `Chart` + theme tokens `--chart-1`…`5`. Theme is class-based via `next-themes` (lime primary preserved). Sonner replaces the custom toast list.
+
+### MCP verification notes
+
+- **Supabase (`boagent-dev`, ref `umqxzvvkziipswicjpvq`)**: UI code matches migration `0011_conversational_budget.sql`. If `chat_threads` is missing on the remote project, thread list and chat persistence fail until that migration is applied with `apply_migration` (same SQL as in-repo).
+- **Vercel**: Preview build status should be checked after push; runtime log review for `/api/chat` is only needed when debugging stream failures.

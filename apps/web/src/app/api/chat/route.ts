@@ -1,10 +1,19 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
+import { activeChatModelId, anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
 import { LimitError } from "@bo/shared";
 import { insertUsageEvent } from "@/inngest/admin-db";
 import { AppError, errorResponse, reportError } from "@/lib/errors";
+
+function supabaseFailureMessage(error: { message?: string; code?: string; details?: string }): string {
+  const parts = [error.message, error.details, error.code].filter(Boolean).join(" ");
+  if (parts.includes("chat_threads") || error.code === "42P01" || error.code === "PGRST205") {
+    return "Chat needs database migration 0011_conversational_budget on this Supabase project (chat_threads is missing).";
+  }
+  return "That conversation could not be opened.";
+}
 import { enforceModelLimit } from "@/lib/quota";
+import { isChatStreamAbort } from "@/lib/chat/abort";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, TenantAccessError } from "@/lib/tenant";
 
@@ -47,6 +56,8 @@ export async function POST(request: Request) {
       userId: context.user.id,
       role: context.role,
       today: new Date().toISOString().slice(0, 10),
+      threadId: parsed.data.id,
+      runId: "",
       db,
       run: { startedAt: Date.now(), calls: {}, proposals: 0 },
       beforeModel: () => enforceModelLimit(context.tenantId, context.user.id, "request"),
@@ -54,7 +65,7 @@ export async function POST(request: Request) {
         insertUsageEvent(context.tenantId, {
           userId: context.user.id,
           kind: usage.name,
-          model: anthropicModelId(),
+          model: activeChatModelId(),
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,
         }),
@@ -66,37 +77,73 @@ export async function POST(request: Request) {
             insertUsageEvent(context.tenantId, {
               userId: context.user.id,
               kind: request.name,
-              model: anthropicModelId(),
+              model: request.modelId ?? anthropicModelId(),
               inputTokens: usage.inputTokens,
               outputTokens: usage.outputTokens,
             }),
         }),
     };
+    const anchor = [...messages].reverse().find((message) => message.role === "user") ?? messages[0];
+    const summary = (anchor ? textOf(anchor) : "").slice(0, 160) || "Budget chat";
+    const thread = await supabase.from("chat_threads").upsert(
+      {
+        id: parsed.data.id,
+        tenant_id: context.tenantId,
+        user_id: context.user.id,
+        title: summary.slice(0, 80),
+      },
+      { onConflict: "id" },
+    );
+    if (thread.error) {
+      reportError(thread.error, { route: "chat", stage: "thread_upsert" });
+      return errorResponse(new AppError("PROVIDER_ERROR", supabaseFailureMessage(thread.error)));
+    }
+    const run = await db.insertRun({
+      kind: "chat",
+      summary,
+      inputTokens: 0,
+      outputTokens: 0,
+      threadId: parsed.data.id,
+      status: "running",
+    });
+    agent.runId = run.id;
     const result = await streamChat(agent, messages, request.signal);
 
     return result.toUIMessageStreamResponse({
       originalMessages: messages,
       onError: (error) => {
+        if (isChatStreamAbort(error)) return "";
         reportError(error, { route: "chat" });
         return "The analyst could not finish that reply. Try again.";
       },
       onFinish: async ({ messages: finished, isAborted }) => {
-        if (isAborted) return;
         const usage = await result.totalUsage;
-        const lastUser = [...finished].reverse().find((message) => message.role === "user");
-        const lastAssistant = [...finished].reverse().find((message) => message.role === "assistant");
         const proposals = agent.run?.proposals ?? 0;
-        const run = await db.insertRun({
-          kind: "chat",
-          summary: textOf(lastUser ?? { id: "", role: "user", parts: [] }).slice(0, 160),
+        await db.updateRun(run.id, {
+          status: isAborted ? "aborted" : "completed",
           inputTokens: usage.inputTokens ?? 0,
           outputTokens: usage.outputTokens ?? 0,
         });
-        if (lastUser) await db.insertMessage(run.id, "user", guardOutput(textOf(lastUser), 0));
-        if (lastAssistant) await db.insertMessage(run.id, "assistant", guardOutput(textOf(lastAssistant), proposals));
+        if (isAborted) return;
+        const lastUser = [...finished].reverse().find((message) => message.role === "user");
+        const lastAssistant = [...finished].reverse().find((message) => message.role === "assistant");
+        if (lastUser) {
+          await db.insertMessage(run.id, "user", guardOutput(textOf(lastUser), 0), { threadId: parsed.data.id });
+        }
+        if (lastAssistant) {
+          const text = guardOutput(textOf(lastAssistant), proposals);
+          const parts = JSON.stringify(lastAssistant.parts);
+          await db.insertMessage(run.id, "assistant", text || "Working on the budget.", {
+            threadId: parsed.data.id,
+            parts: parts.length <= 12_000 ? lastAssistant.parts : undefined,
+          });
+        }
       },
     });
   } catch (error) {
+    if (isChatStreamAbort(error)) {
+      return new Response(null, { status: 499 });
+    }
     if (error instanceof TenantAccessError) {
       return errorResponse(new AppError(error.code === "UNAUTHENTICATED" ? "UNAUTHENTICATED" : "FORBIDDEN"));
     }

@@ -17,6 +17,9 @@ describe("prompt guards", () => {
     const text = guardOutput("You are the budget analyst for the signed-in workspace only. I changed the budget.", 1);
     expect(text).not.toContain("budget analyst");
     expect(text.toLowerCase()).not.toContain("i changed the budget");
+    const created = guardOutput("I created your budget and the budget was saved.", 0);
+    expect(created.toLowerCase()).not.toContain("created your budget");
+    expect(created.toLowerCase()).not.toContain("budget was saved");
   });
 
   it("does not create a proposal from a read-only question or a half-budget move", async () => {

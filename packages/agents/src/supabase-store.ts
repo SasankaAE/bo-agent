@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@bo/db/types";
+import type { Database, Json } from "@bo/db/types";
+import { intakeProfileSchema, type BudgetPlan, type IntakeProfile } from "@bo/shared";
 import type { AgentStore, MemoryMatch, StoredProposal, StoredTransaction, TransactionQuery } from "./store";
 
 type Client = SupabaseClient<Database>;
@@ -68,19 +69,32 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
         .insert({ ...proposalToRow(tenantId, proposal), status: "pending" })
         .select("id, tenant_id, budget_id, from_category, to_category, amount_cents, from_before, from_after, to_before, to_after, reason, status")
         .single();
-      if (result.error || !result.data) throw new Error(result.error?.message ?? "proposal failed");
+      const row = result.data;
+      if (
+        result.error ||
+        !row?.budget_id ||
+        !row.from_category ||
+        !row.to_category ||
+        row.amount_cents === null ||
+        row.from_before === null ||
+        row.from_after === null ||
+        row.to_before === null ||
+        row.to_after === null
+      ) {
+        throw new Error(result.error?.message ?? "proposal failed");
+      }
       return {
-        id: result.data.id,
-        tenantId: result.data.tenant_id,
-        budgetId: result.data.budget_id,
-        fromCategory: result.data.from_category,
-        toCategory: result.data.to_category,
-        amountCents: result.data.amount_cents,
-        fromBefore: result.data.from_before,
-        fromAfter: result.data.from_after,
-        toBefore: result.data.to_before,
-        toAfter: result.data.to_after,
-        reason: result.data.reason,
+        id: row.id,
+        tenantId: row.tenant_id,
+        budgetId: row.budget_id,
+        fromCategory: row.from_category,
+        toCategory: row.to_category,
+        amountCents: row.amount_cents,
+        fromBefore: row.from_before,
+        fromAfter: row.from_after,
+        toBefore: row.to_before,
+        toAfter: row.to_after,
+        reason: row.reason,
         status: "pending",
       };
     },
@@ -154,6 +168,60 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
       if (result.error) throw new Error(result.error.message);
       return result.data ?? [];
     },
+    async getIntake() {
+      const result = await client
+        .from("intake_profiles")
+        .select("id, data, status")
+        .eq("tenant_id", tenantId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data) return null;
+      const parsed = intakeProfileSchema.safeParse(result.data.data);
+      return {
+        id: result.data.id,
+        data: parsed.success ? parsed.data : {},
+        status: result.data.status === "complete" ? "complete" : "draft",
+      };
+    },
+    async saveIntake(data: IntakeProfile, status: "draft" | "complete") {
+      const result = await client
+        .from("intake_profiles")
+        .upsert(
+          { tenant_id: tenantId, user_id: userId, data: data as Json, status },
+          { onConflict: "tenant_id,user_id" },
+        )
+        .select("id, data, status")
+        .single();
+      if (result.error || !result.data) throw new Error(result.error?.message ?? "intake failed");
+      return { id: result.data.id, data, status };
+    },
+    async insertPlanProposal(input: { after: BudgetPlan; reasoning: string }) {
+      const reasoning = input.reasoning.trim().slice(0, 2000);
+      const result = await client
+        .from("action_proposals")
+        .insert({
+          tenant_id: tenantId,
+          kind: "create_budget",
+          status: "pending",
+          reason: reasoning.slice(0, 200) || "Create budget",
+          reasoning,
+          before: null,
+          after: input.after as Json,
+          budget_id: null,
+          amount_cents: null,
+          from_category: null,
+          to_category: null,
+          from_before: null,
+          from_after: null,
+          to_before: null,
+          to_after: null,
+        })
+        .select("id")
+        .single();
+      if (result.error || !result.data) throw new Error(result.error?.message ?? "proposal failed");
+      return { id: result.data.id, kind: "create_budget" as const, status: "pending" as const, reasoning };
+    },
     async insertRun(input) {
       const result = await client
         .from("agent_runs")
@@ -164,13 +232,28 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
           summary: input.summary.slice(0, 4000),
           input_tokens: input.inputTokens,
           output_tokens: input.outputTokens,
+          thread_id: input.threadId ?? null,
+          status: input.status ?? "completed",
         })
         .select("id")
         .single();
       if (result.error || !result.data) throw new Error(result.error?.message ?? "run failed");
       return { id: result.data.id };
     },
-    async insertMessage(runId, role, content) {
+    async updateRun(id, patch) {
+      const result = await client
+        .from("agent_runs")
+        .update({
+          input_tokens: patch.inputTokens,
+          output_tokens: patch.outputTokens,
+          status: patch.status,
+          error: patch.error ?? null,
+        })
+        .eq("id", id)
+        .eq("tenant_id", tenantId);
+      if (result.error) throw new Error(result.error.message);
+    },
+    async insertMessage(runId, role, content, extra) {
       const trimmed = content.trim().slice(0, 8000);
       if (!trimmed) return;
       const result = await client.from("agent_messages").insert({
@@ -178,6 +261,8 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
         run_id: runId,
         role,
         content: trimmed,
+        thread_id: extra?.threadId ?? null,
+        parts: (extra?.parts as Json | undefined) ?? null,
       });
       if (result.error) throw new Error(result.error.message);
     },

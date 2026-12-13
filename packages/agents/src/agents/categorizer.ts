@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { agentLimits } from "../config";
+import { agentLimits, categorizerModelId } from "../config";
 import type { AgentContext } from "../context";
 import { embedTexts } from "../embeddings";
 import { asData, sanitizeUntrusted } from "../guard";
@@ -53,6 +53,8 @@ export async function categorizeTransactions(ctx: AgentContext, ids?: readonly s
         system: categorizerSystemPrompt(allowed),
         prompt: JSON.stringify(packed),
         schema: resultSchema,
+        modelId: categorizerModelId(),
+        maxOutputTokens: agentLimits.specialistOutputTokens,
       });
       const parsed = resultSchema.safeParse(raw);
       if (!parsed.success) continue;

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 
 export type ProposalCard = {
   id: string;
+  kind?: string;
   fromCategory: string;
   toCategory: string;
   amountCents: number;
@@ -58,16 +59,22 @@ export function ProposalList({
         {proposals.length === 0 ? <li className="text-sm text-muted-foreground">No proposals in this view.</li> : null}
         {proposals.map((proposal) => (
           <li key={proposal.id} id={proposal.id} className={proposal.id === focusId ? "rounded-lg border border-primary p-4 text-sm" : "rounded-lg border border-border p-4 text-sm"}>
-            <p className="font-medium">Reallocation · {proposal.status}</p>
-            <p>
-              Move {fromCents(proposal.amountCents)} from {proposal.fromCategory} to {proposal.toCategory}.
-            </p>
-            <p>
-              {proposal.fromCategory}: {fromCents(proposal.fromBefore)} → {fromCents(proposal.fromAfter)}
-            </p>
-            <p>
-              {proposal.toCategory}: {fromCents(proposal.toBefore)} → {fromCents(proposal.toAfter)}
-            </p>
+            <p className="font-medium">{proposal.kind === "create_budget" ? "New budget" : "Reallocation"} · {proposal.status}</p>
+            {proposal.kind === "create_budget" ? (
+              <p>Creates a budget after approval. Nothing is written until then.</p>
+            ) : (
+              <>
+                <p>
+                  Move {fromCents(proposal.amountCents)} from {proposal.fromCategory} to {proposal.toCategory}.
+                </p>
+                <p>
+                  {proposal.fromCategory}: {fromCents(proposal.fromBefore)} → {fromCents(proposal.fromAfter)}
+                </p>
+                <p>
+                  {proposal.toCategory}: {fromCents(proposal.toBefore)} → {fromCents(proposal.toAfter)}
+                </p>
+              </>
+            )}
             <p className="text-muted-foreground">{proposal.reason}</p>
             <p className="text-muted-foreground">{new Date(proposal.createdAt).toLocaleString()}</p>
             {canDecide && proposal.status === "pending" ? (

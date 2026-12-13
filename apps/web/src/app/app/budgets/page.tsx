@@ -4,6 +4,7 @@ import { deleteBudget } from "@/actions/finance";
 import { guardTenantPage } from "@/actions/tenant";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CreateBudgetForm } from "@/components/create-budget-form";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,8 +23,7 @@ export default async function BudgetsPage() {
       : await supabase.from("budget_lines").select("budget_id, amount_cents").in("budget_id", ids);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">Budgets</h1>
+    <SecondaryPage title="Budgets" description="Create budgets manually or let chat draft one for you.">
       <Card>
         <h2 className="mb-4 text-lg font-medium">New budget</h2>
         <CreateBudgetForm />
@@ -56,6 +56,6 @@ export default async function BudgetsPage() {
           );
         })}
       </ul>
-    </div>
+    </SecondaryPage>
   );
 }

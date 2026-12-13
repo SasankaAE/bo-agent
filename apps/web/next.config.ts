@@ -24,6 +24,10 @@ if (fs.existsSync(rootEnv)) {
 const nextConfig: NextConfig = {
   transpilePackages: ["@bo/shared", "@bo/db", "@bo/agents"],
   poweredByHeader: false,
+  devIndicators: false,
+  async redirects() {
+    return [{ source: "/app/dashboard", destination: "/app", permanent: true }];
+  },
   eslint: {
     dirs: ["src"],
     ignoreDuringBuilds: true,

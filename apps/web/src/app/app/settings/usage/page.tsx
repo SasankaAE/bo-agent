@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { plans } from "@bo/shared";
 import { guardTenantPage } from "@/actions/tenant";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { UsageChart } from "@/components/usage-chart";
 import { createClient } from "@/lib/supabase/server";
 import { monthWindow } from "@/lib/quota";
@@ -27,15 +28,14 @@ export default async function UsagePage() {
   const percent = Math.min(100, Math.round((tokens / limits.monthlyTokens) * 100));
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">Usage</h1>
-      <p className="text-sm text-muted-foreground">
-        {tokens.toLocaleString("en-US")} tokens · {runs.toLocaleString("en-US")} runs · {percent}% of the {planName} token quota.
-      </p>
+    <SecondaryPage
+      title="Usage"
+      description={`${tokens.toLocaleString("en-US")} tokens · ${runs.toLocaleString("en-US")} runs · ${percent}% of the ${planName} token quota.`}
+    >
       <UsageChart points={points} />
       <p className="text-sm">
         <Link className="text-primary" href="/app/settings/billing">Plans and billing</Link>
       </p>
-    </div>
+    </SecondaryPage>
   );
 }

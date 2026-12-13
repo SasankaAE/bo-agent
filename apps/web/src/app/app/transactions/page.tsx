@@ -2,6 +2,7 @@ import Link from "next/link";
 import { defaultCategories, sanitizeText } from "@bo/shared";
 import { autoCategorize } from "@/actions/finance";
 import { guardTenantPage } from "@/actions/tenant";
+import { SecondaryPage } from "@/components/shell/secondary-page";
 import { TransactionTable } from "@/components/transaction-table";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
@@ -33,9 +34,9 @@ export default async function TransactionsPage({
   const pages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">Transactions</h1>
+    <SecondaryPage title="Transactions">
+      <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <form action={autoCategorize}>
           <Button type="submit" variant="outline">
             Auto-categorize
@@ -96,7 +97,8 @@ export default async function TransactionsPage({
           </Link>
         ) : null}
       </nav>
-    </div>
+      </div>
+    </SecondaryPage>
   );
 }
 

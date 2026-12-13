@@ -45,10 +45,19 @@ export class AppError extends Error {
   }
 }
 
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err && typeof err.message === "string") {
+    return err.message;
+  }
+  return String(err);
+}
+
 export function reportError(err: unknown, context: Record<string, string | number>) {
   const name = err instanceof Error ? err.name : "Error";
   const code = err instanceof AppError ? err.code : "INTERNAL";
-  console.error(JSON.stringify({ event: "app_error", name, code, ...context }));
+  const message = errorMessage(err).slice(0, 500);
+  console.error(JSON.stringify({ event: "app_error", name, code, message, ...context }));
 }
 
 export function errorResponse(err: unknown): Response {
