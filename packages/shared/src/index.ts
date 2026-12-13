@@ -19,6 +19,31 @@ export {
   type ImportResult,
   type TransactionInput,
 } from "./domain";
+export {
+  amountForRange,
+  askUserAnswerSchema,
+  askUserInputSchema,
+  askUserQuestionSchema,
+  askUserResultSchema,
+  budgetPlanSchema,
+  buildBudgetPlan,
+  completeness,
+  diffPlan,
+  intakeProfileSchema,
+  mergeIntake,
+  mulDivRound,
+  planToProposal,
+  validateAskUserResult,
+  validateBudgetPlan,
+  type AskUserInput,
+  type AskUserResult,
+  type BudgetPlan,
+  type BudgetPlanLine,
+  type Completeness,
+  type IntakeProfile,
+  type PlanDiff,
+  type PlanProposal,
+} from "./budget-plan";
 export { errorsToCsv, normalizeCsvRecords, type CsvDateFormat, type CsvMapping, type NormalizedImportRow } from "./csv";
 export { fromCents, sanitizeText, toCents } from "./money";
 export { LimitError, effectivePlan, evaluateQuota, isPlanName, plans, type PlanLimits, type PlanName, type QuotaDecision, type SubscriptionClock, type UsageTotals } from "./plans";
