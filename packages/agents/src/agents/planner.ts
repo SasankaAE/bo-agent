@@ -30,7 +30,7 @@ export async function runPlanner(ctx: AgentContext, profile: IntakeProfile, erro
   if (!built.ok) return { ok: false, errors: built.errors };
   if (!ctx.completeObject) return { ok: true, plan: built.plan };
 
-  let plan = built.plan;
+  const plan = built.plan;
   for (let attempt = 0; attempt <= agentLimits.maxRepairAttempts; attempt += 1) {
     try {
       const raw = await ctx.completeObject({
