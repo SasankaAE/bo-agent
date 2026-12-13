@@ -78,6 +78,20 @@ export default async function DashboardPage({
     .limit(1);
   const insight = insights?.[0];
   const empty = (transactions ?? []).length === 0 && (budgets ?? []).length === 0;
+  const { data: approval } = selected
+    ? await supabase
+        .from("audit_log")
+        .select("created_at, actor_id")
+        .eq("tenant_id", context.tenantId)
+        .eq("action", "apply_create_budget")
+        .eq("entity_id", selected.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  const approver = approval?.actor_id
+    ? (await supabase.from("profiles").select("display_name").eq("id", approval.actor_id).maybeSingle()).data?.display_name
+    : null;
   const elapsed = inclusiveDays(from, today > to ? to : today) ?? 0;
   const period = inclusiveDays(from, to) ?? 0;
 
@@ -123,11 +137,26 @@ export default async function DashboardPage({
         </Card>
       ) : null}
 
+      {(budgets ?? []).length === 0 ? (
+        <Card>
+          <h2 className="text-lg font-medium">No budget yet</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Answer a few questions in chat and approve the draft. The dashboard updates from that budget.</p>
+          <Button asChild className="mt-4">
+            <Link href="/app/chat">Build your budget in chat</Link>
+          </Button>
+        </Card>
+      ) : null}
+      {approval ? (
+        <p className="text-sm text-muted-foreground">
+          Created by AI, approved by {approver || "a member"} on {approval.created_at.slice(0, 10)}
+        </p>
+      ) : null}
+
       {empty ? (
         <Card>
           <h2 className="text-lg font-medium">No money data yet</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Import a CSV to see the dashboard.</p>
-          <Button asChild className="mt-4">
+          <p className="mt-2 text-sm text-muted-foreground">Import a CSV to see spending next to the budget.</p>
+          <Button asChild className="mt-4" variant="outline">
             <Link href="/app/import">Import transactions</Link>
           </Button>
         </Card>

@@ -36,7 +36,7 @@ export function AppShell({
             <Link href="/app/budgets">Budgets</Link>
             <Link href="/app/transactions">Transactions</Link>
             <Link href="/app/import">Import</Link>
-            <Link href="/app/chat">Analyst</Link>
+            <Link href="/app/chat">Chat</Link>
             <Link href="/app/proposals">
               Proposals{pendingProposals > 0 ? <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{pendingProposals}</span> : null}
             </Link>

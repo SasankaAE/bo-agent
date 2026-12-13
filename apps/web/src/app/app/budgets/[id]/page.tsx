@@ -34,6 +34,9 @@ export default async function BudgetDetailPage({ params }: { params: Promise<{ i
           currency: budget.currency,
         }}
       />
+      <p className="text-sm text-muted-foreground">
+        Changing an amount here is a direct edit. It is recorded in the audit log and does not go through the assistant.
+      </p>
       <BudgetEditor
         budgetId={budget.id}
         lines={(lines ?? []).map((line) => ({

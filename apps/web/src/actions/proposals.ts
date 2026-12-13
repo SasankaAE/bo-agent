@@ -15,6 +15,10 @@ function messageFor(code: string): ActionResult<{ status: string }> {
   return actionFailure("The proposal could not be updated.", "INTERNAL");
 }
 
+export async function applyProposal(id: string): Promise<ActionResult<{ status: string }>> {
+  return decideProposal(id, "approve");
+}
+
 export async function decideProposal(id: string, decision: "approve" | "reject"): Promise<ActionResult<{ status: string }>> {
   try {
     const context = await getTenantContext();
@@ -24,7 +28,7 @@ export async function decideProposal(id: string, decision: "approve" | "reject")
     const supabase = await createClient();
     const existing = await supabase
       .from("action_proposals")
-      .select("id, status")
+      .select("id, status, kind")
       .eq("id", id)
       .eq("tenant_id", context.tenantId)
       .maybeSingle();
@@ -35,13 +39,19 @@ export async function decideProposal(id: string, decision: "approve" | "reject")
     if (decision === "reject" && existing.data.status === "rejected") {
       return { ok: true, data: { status: "rejected" } };
     }
-    const result = decision === "approve"
-      ? await supabase.rpc("apply_proposal", { _id: id })
-      : await supabase.rpc("reject_proposal", { _id: id });
+    const result = decision === "reject"
+      ? await supabase.rpc("reject_proposal", { _id: id })
+      : existing.data.kind === "create_budget"
+        ? await supabase.rpc("apply_create_budget", { _proposal_id: id })
+        : existing.data.kind === "update_budget_plan"
+          ? { data: null, error: { message: "stale" } }
+          : await supabase.rpc("apply_proposal", { _id: id });
     if (result.error || !result.data) return messageFor(result.error?.message ?? "not_found");
+    revalidatePath("/app");
     revalidatePath("/app/proposals");
     revalidatePath("/app/budgets");
-    return { ok: true, data: { status: result.data } };
+    revalidatePath("/app/chat");
+    return { ok: true, data: { status: decision === "approve" ? "applied" : "rejected" } };
   } catch (error) {
     if (error instanceof TenantAccessError) {
       return actionFailure(error.code === "UNAUTHENTICATED" ? "Sign in required." : "Choose a workspace first.", error.code === "UNAUTHENTICATED" ? "UNAUTHENTICATED" : "FORBIDDEN");

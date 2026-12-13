@@ -218,6 +218,7 @@ export async function saveBudgetLine(input: {
       amount_cents: parsed.data.amountCents,
     });
     revalidatePath(`/app/budgets/${parsed.data.budgetId}`);
+    revalidatePath("/app");
     return { ok: true, data: { id: input.id } };
   }
 
