@@ -26,3 +26,4 @@ export { asData, guardOutput, numbersAreGrounded, sanitizeUntrusted } from "./gu
 export { recordUsage, type TokenUsage } from "./usage";
 export type { AgentStore } from "./store";
 export { supabaseAgentStore } from "./supabase-store";
+export { agentEngine, graphRouteModelId } from "./config";

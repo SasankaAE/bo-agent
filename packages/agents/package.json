@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./graph": "./src/graph/public.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -15,8 +16,15 @@
     "@ai-sdk/xai": "^3.0.156",
     "@bo/db": "workspace:*",
     "@bo/shared": "workspace:*",
+    "@langchain/core": "^1.5.5",
+    "@langchain/langgraph": "^1.8.1",
+    "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
     "@supabase/supabase-js": "^2.86.0",
     "ai": "^6.0.0",
+    "pg": "^8.23.1",
     "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

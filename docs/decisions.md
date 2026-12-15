@@ -126,3 +126,27 @@ The shell uses shadcn `SidebarProvider`, `Sheet` (mobile nav), `Drawer` (phone b
 
 - **Supabase (`boagent-dev`, ref `umqxzvvkziipswicjpvq`)**: UI code matches migration `0011_conversational_budget.sql`. If `chat_threads` is missing on the remote project, thread list and chat persistence fail until that migration is applied with `apply_migration` (same SQL as in-repo).
 - **Vercel**: Preview build status should be checked after push; runtime log review for `/api/chat` is only needed when debugging stream failures.
+
+## 2026-12-15 — LangGraph orchestration behind AGENT_ENGINE
+
+Installed versions, read from the lockfile after `pnpm add` (not from memory):
+
+| Package | Version |
+| --- | --- |
+| `@langchain/langgraph` | 1.8.1 |
+| `@langchain/langgraph-checkpoint-postgres` | 1.2.0 |
+| `@langchain/core` | 1.5.5 |
+| `pg` | 8.23.1 |
+| `ai` | 6.x (already in the app) |
+
+`StateGraph` still takes `Annotation.Root`. A node name cannot also be a state key, so the classifier writes `intent` instead of `route`. `interrupt(value, { responseSchema })` parses the resume value and throws `ZodError` when it does not match. Resume is `new Command({ resume })` on the same `thread_id`. `isInterrupted` reads the `__interrupt__` channel. `PostgresSaver.fromConnString` builds a pool with the driver default of 10 connections. This app constructs `new PostgresSaver(new Pool({ max: 4 }), undefined, { schema: "langgraph" })` so a serverless burst cannot open more than four connections. The driver is node-postgres, so `LANGGRAPH_DATABASE_URL` must be the direct or session connection, not the transaction pooler (port 6543).
+
+`setup()` is not called from the request path. Migration `0017_langgraph_checkpoints.sql` creates the `langgraph` schema and the four tables from that package's migration list (versions 0 through 5), then revokes `anon` and `authenticated` and enables forced RLS with no policies. A later `setup()` sees version 5 and does nothing. `scripts/langgraph-setup.ts` is the same sequence for an operator who applies it with the direct URL. The schema is not added to the Data API exposed schemas.
+
+`@ai-sdk/langchain` was not added. Its `toUIMessageStream` turns LangChain messages into UI parts. Our pauses are `interrupt()` payloads, not tool calls, and the chat UI already renders `tool-ask_user` and `propose_budget_plan`. `/api/chat` writes those parts itself when `AGENT_ENGINE=langgraph`. `@langchain/anthropic` was not added either. The planner and reviewer still go through `completeObject`, which already sets Anthropic `cacheControl: ephemeral`. The legacy interactive stream stays on xAI. The graph router is keyword-based and does not call a model. `GRAPH_ROUTE_MODEL` is reserved if a classifier is added later.
+
+After applying `0017` on `boagent-dev`, `anon` and `authenticated` have no grants on the four `langgraph` tables, and each has forced row level security with no policies. The security advisor reports that as info ([RLS enabled, no policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)). That is the lockout: the Data API roles cannot read checkpoints. The direct Postgres role used by `PostgresSaver` bypasses RLS, which is why the thread id is checked in application code first. The same advisor still warns that `apply_create_budget`, `apply_proposal`, and `reject_proposal` are security definer and callable by signed-in users. That is intentional: those functions check `auth.uid()` and role themselves. Leaked-password protection is still disabled in Auth.
+
+The default remains `AGENT_ENGINE=legacy`. The LangGraph modules are unused until that variable is `langgraph` and `LANGGRAPH_DATABASE_URL` is set. Checkpoints then survive a new serverless instance because the thread id is `${tenantId}:${chatThreadId}` in Postgres. The id is built on the server after `assertThreadAccess` on the user-scoped `chat_threads` row. Role, user id, and the database client are rebuilt on every request in `config.configurable` and are not checkpointed.
+
+Approval from the plan card still goes through `decideProposal`. When the engine is LangGraph and the proposal has a `thread_id`, that action resumes the graph after the existing RPC. A member is rejected by `resumeAllowed` before `Command`, so the pause is not consumed. A second resume of a finished pause returns "That step was already answered." Agents still cannot write a budget. `apply` calls `apply_create_budget`. Proposals use an idempotency key of thread id plus plan hash, and a revision stores `supersedes_id`.

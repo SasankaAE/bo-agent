@@ -1,7 +1,7 @@
-import { anthropicModelId, completeObject, categorizeTransactions, embedTexts, recordUsage, runAnalyst, type AgentContext } from "@bo/agents";
+import { agentEngine, anthropicModelId, completeObject, categorizeTransactions, embedTexts, recordUsage, runAnalyst, type AgentContext } from "@bo/agents";
 import { LimitError } from "@bo/shared";
 import { enforceModelLimit } from "@/lib/quota";
-import { adminDb, expireTenantProposals, listActiveTenantIds, listDowngradeTenantIds, listProposalExpiryTenantIds, updateTenantSubscription, insertUsageEvent } from "./admin-db";
+import { adminDb, expireTenantProposals, listActiveTenantIds, listDowngradeTenantIds, listProposalExpiryTenantIds, listStaleProposalThreads, updateTenantSubscription, insertUsageEvent } from "./admin-db";
 import { inngest } from "./client";
 
 function context(tenantId: string): AgentContext {
@@ -117,9 +117,41 @@ export const expireProposals = inngest.createFunction(
   async ({ step }) => {
     const tenantIds = await step.run("list-expired-proposals", listProposalExpiryTenantIds);
     for (const tenantId of tenantIds) {
-      await step.run(`expire-${tenantId}`, () => expireTenantProposals(tenantId));
+      await step.run(`expire-${tenantId}`, async () => {
+        const threads = agentEngine() === "langgraph" ? await listStaleProposalThreads(tenantId) : [];
+        const expired = await expireTenantProposals(tenantId);
+        if (threads.length > 0) {
+          const { runBudgetGraph } = await import("@bo/agents/graph");
+          for (const threadId of threads) {
+            const store = adminDb(tenantId);
+            await runBudgetGraph({
+              tenantId,
+              userId: "",
+              role: "owner",
+              today: new Date().toISOString().slice(0, 10),
+              chatThreadId: threadId,
+              runId: `expire-${threadId}`,
+              store,
+              resume: { decision: "expired" },
+            });
+          }
+        }
+        return { expired, threads: threads.length };
+      });
     }
     return { tenants: tenantIds.length };
+  },
+);
+
+export const pruneGraphCheckpoints = inngest.createFunction(
+  { id: "prune-graph-checkpoints", retries: 1 },
+  { cron: "0 7 * * 0" },
+  async ({ step }) => {
+    const days = Number(process.env.LANGGRAPH_CHECKPOINT_DAYS ?? 30);
+    return step.run("prune", async () => {
+      const { pruneCheckpoints } = await import("@bo/agents/graph");
+      return pruneCheckpoints(days);
+    });
   },
 );
 

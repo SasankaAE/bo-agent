@@ -84,6 +84,15 @@ function MessageParts({
   return (
     <div className="space-y-3 text-sm">
       {parts.map((part, index) => {
+        const kind = String(part.type);
+        if (kind === "data-status" && "data" in part) {
+          const data = part.data as { label?: string };
+          return data.label ? (
+            <Badge key={index} variant="secondary">
+              {data.label}
+            </Badge>
+          ) : null;
+        }
         if (part.type === "text") return <ChatMarkdown key={index} text={part.text} />;
         if (part.type === "tool-ask_user" && "toolCallId" in part && "state" in part) {
           return (

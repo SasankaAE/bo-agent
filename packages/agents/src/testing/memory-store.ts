@@ -4,6 +4,7 @@ import type { AgentKind, AgentStore, StoredBudget, StoredIntake, StoredLine, Sto
 export class MemoryStore implements AgentStore {
   proposals: StoredProposal[] = [];
   planProposals: StoredPlanProposal[] = [];
+  private proposalKeys = new Map<string, StoredPlanProposal>();
   intake: StoredIntake | null = null;
   audits: { entityId: string }[] = [];
   runs: { id: string; kind: string; summary: string; createdAt: string }[] = [];
@@ -92,7 +93,18 @@ export class MemoryStore implements AgentStore {
     return this.intake;
   }
 
-  async insertPlanProposal(input: { after: BudgetPlan; reasoning: string }) {
+  async insertPlanProposal(input: {
+    after: BudgetPlan;
+    reasoning: string;
+    idempotencyKey?: string;
+    threadId?: string;
+    runId?: string;
+    supersedesId?: string;
+  }) {
+    if (input.idempotencyKey) {
+      const existing = this.proposalKeys.get(input.idempotencyKey);
+      if (existing) return existing;
+    }
     const stored: StoredPlanProposal = {
       id: `plan-${this.planProposals.length + 1}`,
       kind: "create_budget",
@@ -100,6 +112,7 @@ export class MemoryStore implements AgentStore {
       reasoning: input.reasoning,
     };
     this.planProposals.push(stored);
+    if (input.idempotencyKey) this.proposalKeys.set(input.idempotencyKey, stored);
     return stored;
   }
 

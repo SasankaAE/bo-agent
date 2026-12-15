@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { activeChatModelId, anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
+import { activeChatModelId, agentEngine, anthropicModelId, completeObject, guardOutput, sanitizeUntrusted, streamChat, supabaseAgentStore } from "@bo/agents";
 import { LimitError } from "@bo/shared";
 import { insertUsageEvent } from "@/inngest/admin-db";
 import { AppError, errorResponse, reportError } from "@/lib/errors";
@@ -14,8 +14,13 @@ function supabaseFailureMessage(error: { message?: string; code?: string; detail
 }
 import { enforceModelLimit } from "@/lib/quota";
 import { isChatStreamAbort } from "@/lib/chat/abort";
+import { chatTiming } from "@/lib/chat/timing";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, TenantAccessError } from "@/lib/tenant";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+export const preferredRegion = "bom1";
 
 const bodySchema = z.object({
   id: z.string().uuid(),
@@ -36,8 +41,10 @@ function textOf(message: UIMessage): string {
 }
 
 export async function POST(request: Request) {
+  const started = Date.now();
   try {
     const context = await getTenantContext();
+    chatTiming("auth", { ms: Date.now() - started, tenantId: context.tenantId });
     const json: unknown = await request.json();
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success || JSON.stringify(parsed.data.messages).length > 80_000) {
@@ -48,7 +55,9 @@ export async function POST(request: Request) {
       return errorResponse(new AppError("VALIDATION", "Send a shorter message."));
     }
 
+    const quotaStarted = Date.now();
     await enforceModelLimit(context.tenantId, context.user.id, "request");
+    chatTiming("quota", { ms: Date.now() - quotaStarted, tenantId: context.tenantId });
     const supabase = await createClient();
     const db = supabaseAgentStore(supabase, context.tenantId, context.user.id);
     const agent = {
@@ -107,7 +116,33 @@ export async function POST(request: Request) {
       status: "running",
     });
     agent.runId = run.id;
+    if (agentEngine() === "langgraph") {
+      const { assertThreadAccess } = await import("@bo/agents/graph");
+      const { graphChatResponse } = await import("@/lib/chat/graph-stream");
+      const owned = await supabase.from("chat_threads").select("tenant_id, user_id").eq("id", parsed.data.id).maybeSingle();
+      const access = assertThreadAccess({
+        row: owned.data,
+        tenantId: context.tenantId,
+        userId: context.user.id,
+        role: context.role,
+      });
+      if (!access.ok) return errorResponse(new AppError("NOT_FOUND", "That conversation was not found."));
+      return graphChatResponse({
+        messages,
+        tenantId: context.tenantId,
+        userId: context.user.id,
+        role: context.role,
+        threadId: parsed.data.id,
+        runId: run.id,
+        store: db,
+        supabase,
+        started,
+        signal: request.signal,
+      });
+    }
+    const streamStarted = Date.now();
     const result = await streamChat(agent, messages, request.signal);
+    chatTiming("stream_open", { ms: Date.now() - streamStarted, tenantId: context.tenantId, runId: run.id });
 
     return result.toUIMessageStreamResponse({
       originalMessages: messages,
@@ -123,6 +158,15 @@ export async function POST(request: Request) {
           status: isAborted ? "aborted" : "completed",
           inputTokens: usage.inputTokens ?? 0,
           outputTokens: usage.outputTokens ?? 0,
+        });
+        chatTiming("finish", {
+          ms: Date.now() - started,
+          tenantId: context.tenantId,
+          runId: run.id,
+          aborted: Boolean(isAborted),
+          inputTokens: usage.inputTokens ?? 0,
+          outputTokens: usage.outputTokens ?? 0,
+          cachedTokens: usage.cachedInputTokens ?? 0,
         });
         if (isAborted) return;
         const lastUser = [...finished].reverse().find((message) => message.role === "user");

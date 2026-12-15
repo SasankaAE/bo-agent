@@ -36,10 +36,11 @@ export function ChatWorkspace({
   const bottomRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, addToolOutput, status, stop, error, regenerate, clearError } = useChat({
+  const { messages, sendMessage, setMessages, addToolOutput, status, stop, error, regenerate, clearError } = useChat({
     id: threadId,
     messages: initialMessages,
     transport: new DefaultChatTransport({ api: "/api/chat" }),
+    experimental_throttle: 50,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
   });
   const busy = status === "submitted" || status === "streaming";
@@ -84,6 +85,10 @@ export function ChatWorkspace({
       return next;
     });
     setDecisions((current) => ({ ...current, [id]: result.data.status }));
+    if (result.data.message || result.data.parts) {
+      const parts = result.data.parts ?? [{ type: "text" as const, text: result.data.message ?? "" }];
+      setMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant", parts }]);
+    }
     toast.success(decision === "approve" ? "Budget plan approved" : "Proposal rejected");
     router.refresh();
   }

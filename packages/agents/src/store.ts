@@ -89,16 +89,28 @@ export type AgentStore = {
   listMissingEmbeddings(limit: number): Promise<{ description: string }[]>;
   getIntake(): Promise<StoredIntake | null>;
   saveIntake(data: IntakeProfile, status: "draft" | "complete"): Promise<StoredIntake>;
-  insertPlanProposal(input: { after: BudgetPlan; reasoning: string }): Promise<StoredPlanProposal>;
+  insertPlanProposal(input: {
+    after: BudgetPlan;
+    reasoning: string;
+    idempotencyKey?: string;
+    threadId?: string;
+    runId?: string;
+    supersedesId?: string;
+  }): Promise<StoredPlanProposal>;
   insertRun(input: {
     kind: AgentKind;
     summary: string;
     inputTokens: number;
     outputTokens: number;
     threadId?: string;
-    status?: "running" | "completed" | "failed" | "aborted";
+    status?: "running" | "completed" | "failed" | "aborted" | "awaiting_input" | "awaiting_approval";
   }): Promise<{ id: string }>;
-  updateRun(id: string, patch: { inputTokens: number; outputTokens: number; status: "completed" | "failed" | "aborted"; error?: string | null }): Promise<void>;
+  updateRun(id: string, patch: {
+    inputTokens: number;
+    outputTokens: number;
+    status: "completed" | "failed" | "aborted" | "awaiting_input" | "awaiting_approval";
+    error?: string | null;
+  }): Promise<void>;
   insertMessage(runId: string, role: "user" | "assistant", content: string, extra?: { threadId?: string; parts?: unknown }): Promise<void>;
   listRuns(kind: "chat" | "analyst"): Promise<{ id: string; summary: string; createdAt: string }[]>;
   listMessages(runId: string): Promise<{ id: string; role: "user" | "assistant"; content: string }[]>;
