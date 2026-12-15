@@ -1,7 +1,6 @@
 import { intakeProfileSchema, toCents, type IntakeProfile } from "@bo/shared";
 
-const frequencies = ["weekly", "biweekly", "semimonthly", "monthly", "annual", "once"] as const;
-type Frequency = (typeof frequencies)[number];
+type Frequency = NonNullable<NonNullable<IntakeProfile["incomeSources"]>[number]["frequency"]>;
 
 const frequencyWords: Record<string, Frequency> = {
   weekly: "weekly",
