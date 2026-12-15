@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { actionFailure, canInvite, type ActionResult } from "@bo/shared";
+import { agentEngine, supabaseAgentStore } from "@bo/agents";
+import { actionFailure, canInvite, LimitError, type ActionResult } from "@bo/shared";
+import type { UIMessage } from "ai";
+import { enforceModelLimit } from "@/lib/quota";
 import { reportError } from "@/lib/errors";
 import { BUDGET_COOKIE } from "@/lib/panel/constants";
 import { createClient } from "@/lib/supabase/server";
@@ -30,11 +33,13 @@ function messageFor(detail: string): ActionResult<{ status: string }> {
   return actionFailure("The proposal could not be updated.", "INTERNAL");
 }
 
-export async function applyProposal(id: string): Promise<ActionResult<{ status: string }>> {
+type DecisionData = { status: string; message?: string; parts?: UIMessage["parts"] };
+
+export async function applyProposal(id: string): Promise<ActionResult<DecisionData>> {
   return decideProposal(id, "approve");
 }
 
-export async function decideProposal(id: string, decision: "approve" | "reject"): Promise<ActionResult<{ status: string }>> {
+export async function decideProposal(id: string, decision: "approve" | "reject"): Promise<ActionResult<DecisionData>> {
   try {
     const context = await getTenantContext();
     if (!canInvite(context.role)) {
@@ -45,12 +50,15 @@ export async function decideProposal(id: string, decision: "approve" | "reject")
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : "";
     if (!uuid) return actionFailure("That proposal was not found.", "NOT_FOUND");
 
-    const byId = await supabase
-      .from("action_proposals")
-      .select("id, status, kind")
-      .eq("id", uuid)
-      .eq("tenant_id", context.tenantId)
-      .maybeSingle();
+    const byId =
+      agentEngine() === "langgraph"
+        ? await supabase
+            .from("action_proposals")
+            .select("id, status, kind, thread_id")
+            .eq("id", uuid)
+            .eq("tenant_id", context.tenantId)
+            .maybeSingle()
+        : await supabase.from("action_proposals").select("id, status, kind").eq("id", uuid).eq("tenant_id", context.tenantId).maybeSingle();
     let proposal = byId.data;
     if (!proposal) {
       const fallback = await supabase
@@ -105,7 +113,50 @@ export async function decideProposal(id: string, decision: "approve" | "reject")
     revalidatePath("/app/proposals");
     revalidatePath("/app/budgets");
     revalidatePath("/app/chat");
-    return { ok: true, data: { status: decision === "approve" ? "applied" : "rejected" } };
+    const status = decision === "approve" ? "applied" : "rejected";
+    const threadId = "thread_id" in proposal && typeof proposal.thread_id === "string" ? proposal.thread_id : null;
+    if (agentEngine() === "langgraph" && threadId) {
+      try {
+        await enforceModelLimit(context.tenantId, context.user.id, "request");
+        const { runBudgetGraph } = await import("@bo/agents/graph");
+        const { partsForTurn } = await import("@/lib/chat/graph-stream");
+        const store = supabaseAgentStore(supabase, context.tenantId, context.user.id);
+        const run = await store.insertRun({
+          kind: "chat",
+          summary: "Proposal decision",
+          inputTokens: 0,
+          outputTokens: 0,
+          threadId,
+          status: "running",
+        });
+        const turn = await runBudgetGraph({
+          tenantId: context.tenantId,
+          userId: context.user.id,
+          role: context.role,
+          today: new Date().toISOString().slice(0, 10),
+          chatThreadId: threadId,
+          runId: run.id,
+          store,
+          resume: { decision: decision === "approve" ? "approve" : "reject", reason: decision === "reject" ? "Rejected from the plan card." : undefined },
+          applyProposal: async (proposalId) => {
+            const applied = await supabase.rpc("apply_create_budget", { _proposal_id: proposalId });
+            return applied.error ? { ok: false } : { ok: true };
+          },
+        });
+        await store.updateRun(run.id, {
+          inputTokens: 0,
+          outputTokens: 0,
+          status: turn.status === "failed" ? "failed" : turn.status === "completed" ? "completed" : turn.status,
+        });
+        const parts = partsForTurn(turn, run.id);
+        if (turn.reply) await store.insertMessage(run.id, "assistant", turn.reply, { threadId, parts });
+        return { ok: true, data: { status, message: turn.reply, parts } };
+      } catch (error) {
+        if (!(error instanceof LimitError)) return { ok: true, data: { status } };
+        return actionFailure(error.message, error.code);
+      }
+    }
+    return { ok: true, data: { status } };
   } catch (error) {
     if (error instanceof TenantAccessError) {
       return actionFailure(error.code === "UNAUTHENTICATED" ? "Sign in required." : "Choose a workspace first.", error.code === "UNAUTHENTICATED" ? "UNAUTHENTICATED" : "FORBIDDEN");

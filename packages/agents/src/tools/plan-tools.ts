@@ -1,11 +1,12 @@
 import { z } from "zod/v4";
-import { budgetPlanSchema, completeness, intakeProfileSchema, mergeIntake, validateBudgetPlan, type IntakeProfile } from "@bo/shared";
+import { budgetPlanSchema, completeness, mergeIntake, validateBudgetPlan, type IntakeProfile } from "@bo/shared";
 import { runIntakeStep } from "../agents/intake";
 import { runPlanner } from "../agents/planner";
 import { runReviewer } from "../agents/reviewer";
 import { agentLimits } from "../config";
 import type { AgentContext } from "../context";
 import { sanitizeUntrusted } from "../guard";
+import { profileFromAnswers } from "../intake-answers";
 import { reserveTool } from "./limits";
 
 function fail(error: string, errors?: string[]) {
@@ -37,21 +38,18 @@ export function getIntakeTool(ctx: AgentContext) {
 
 export function saveIntakeTool(ctx: AgentContext) {
   return {
-    description: "Merge validated intake answers for this person. Amounts are integer cents.",
+    description: "Merge intake answers. Accepts a profile or the ask_user question ids. Amounts may be integer cents or a money amount such as 4500.",
     inputSchema: z.object({
       profile: z.record(z.string(), z.unknown()).describe("Partial intake answers to merge into the saved profile"),
     }),
     execute: async (input: { profile: Record<string, unknown> }) => {
       const blocked = await reserveTool(ctx, "save_intake_answers");
       if (blocked) return blocked;
-      const parsed = intakeProfileSchema.safeParse(input.profile);
-      if (!parsed.success) return fail("Those answers are not valid intake fields.");
-      if (parsed.data.incomeSources?.some((source) => source.label && /^\d+$/.test(source.label.trim()))) {
-        return fail("An income name cannot be only a number. Ask for the name again.");
-      }
+      const parsed = profileFromAnswers(input.profile);
+      if (!parsed.ok) return fail(parsed.error);
       try {
         const current = await ctx.db.getIntake();
-        const merged = cleanProfile(mergeIntake(current?.data ?? {}, parsed.data));
+        const merged = cleanProfile(mergeIntake(current?.data ?? {}, parsed.profile));
         const ready = completeness(merged);
         const saved = await ctx.db.saveIntake(merged, ready.complete ? "complete" : "draft");
         return { ok: true as const, data: { id: saved.id, status: saved.status, profile: saved.data, ...ready } };

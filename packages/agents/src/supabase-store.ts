@@ -196,8 +196,31 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
       if (result.error || !result.data) throw new Error(result.error?.message ?? "intake failed");
       return { id: result.data.id, data, status };
     },
-    async insertPlanProposal(input: { after: BudgetPlan; reasoning: string }) {
+    async insertPlanProposal(input: {
+      after: BudgetPlan;
+      reasoning: string;
+      idempotencyKey?: string;
+      threadId?: string;
+      runId?: string;
+      supersedesId?: string;
+    }) {
       const reasoning = input.reasoning.trim().slice(0, 2000);
+      if (input.idempotencyKey) {
+        const existing = await client
+          .from("action_proposals")
+          .select("id, reasoning")
+          .eq("tenant_id", tenantId)
+          .eq("idempotency_key", input.idempotencyKey)
+          .maybeSingle();
+        if (existing.data) {
+          return {
+            id: existing.data.id,
+            kind: "create_budget" as const,
+            status: "pending" as const,
+            reasoning: existing.data.reasoning ?? reasoning,
+          };
+        }
+      }
       const result = await client
         .from("action_proposals")
         .insert({
@@ -216,6 +239,10 @@ export function supabaseAgentStore(client: Client, tenantId: string, userId: str
           from_after: null,
           to_before: null,
           to_after: null,
+          ...(input.idempotencyKey ? { idempotency_key: input.idempotencyKey } : {}),
+          ...(input.threadId ? { thread_id: input.threadId } : {}),
+          ...(input.runId ? { run_id: input.runId } : {}),
+          ...(input.supersedesId ? { supersedes_id: input.supersedesId } : {}),
         })
         .select("id")
         .single();

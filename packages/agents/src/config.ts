@@ -10,6 +10,8 @@ export const agentLimits = {
   specialistOutputTokens: 800,
   specialistSteps: 1,
   maxRepairAttempts: 2,
+  maxPlanRevisions: 3,
+  graphRecursionLimit: 40,
   timeoutMs: 30_000,
   maxRows: 200,
   maxDescriptionLength: 80,
@@ -48,4 +50,13 @@ export function embeddingModelId(): string {
 
 export function categorizerModelId(): string {
   return process.env.CATEGORIZER_MODEL?.trim() || anthropicModelId();
+}
+
+/** Fast model id for graph routing, review copy, and titles. The planner keeps `ANTHROPIC_MODEL`. */
+export function graphRouteModelId(): string {
+  return process.env.GRAPH_ROUTE_MODEL?.trim() || categorizerModelId();
+}
+
+export function agentEngine(): "legacy" | "langgraph" {
+  return process.env.AGENT_ENGINE === "langgraph" ? "langgraph" : "legacy";
 }

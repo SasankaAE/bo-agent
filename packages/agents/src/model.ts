@@ -38,6 +38,9 @@ export async function completeObject(request: ObjectRequest): Promise<unknown> {
       maxOutputTokens: request.maxOutputTokens ?? agentLimits.maxOutputTokens,
       timeout: agentLimits.timeoutMs,
       maxRetries: 2,
+      providerOptions: {
+        anthropic: { cacheControl: { type: "ephemeral" } },
+      },
     });
     inputTokens = result.totalUsage.inputTokens ?? 0;
     outputTokens = result.totalUsage.outputTokens ?? 0;

@@ -59,6 +59,29 @@ export function nextIntakeQuestions(profile: IntakeProfile): AskUserInput | null
     };
   }
   if (missing.includes("fixedExpenses")) {
+    const started = profile.fixedExpenses?.some(
+      (expense) => !expense.label || expense.amount === undefined || !expense.frequency || !expense.category,
+    );
+    if (started) {
+      return {
+        questions: [
+          { id: "expenseLabel", prompt: "What should we call this fixed cost?", type: "text" },
+          { id: "expenseAmount", prompt: "How much is that cost each time?", type: "currency", min: 0, max: 1_000_000_000_000 },
+          {
+            id: "expenseFrequency",
+            prompt: "How often is it paid?",
+            type: "single",
+            options: ["weekly", "biweekly", "semimonthly", "monthly", "annual", "once"],
+          },
+          {
+            id: "expenseCategory",
+            prompt: "Which category should cover it?",
+            type: "single",
+            options: ["Housing", "Food", "Transport", "Utilities", "Health", "Insurance", "Entertainment", "Personal", "Other"],
+          },
+        ],
+      };
+    }
     return {
       questions: [
         {

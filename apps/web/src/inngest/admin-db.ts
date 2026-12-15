@@ -158,6 +158,20 @@ export async function listProposalExpiryTenantIds(): Promise<string[]> {
   return [...new Set((result.data ?? []).map((row) => row.tenant_id))];
 }
 
+export async function listStaleProposalThreads(tenantId: string): Promise<string[]> {
+  requireTenant(tenantId);
+  const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const result = await serviceClient()
+    .from("action_proposals")
+    .select("thread_id")
+    .eq("tenant_id", tenantId)
+    .eq("status", "pending")
+    .lt("created_at", cutoff)
+    .not("thread_id", "is", null);
+  if (result.error) return [];
+  return [...new Set((result.data ?? []).flatMap((row) => (row.thread_id ? [row.thread_id] : [])))];
+}
+
 export async function expireTenantProposals(tenantId: string) {
   requireTenant(tenantId);
   const result = await serviceClient().rpc("expire_old_proposals", { _tenant: tenantId });
