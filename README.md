@@ -1,4 +1,4 @@
-# Bo
+# Bo -GCDeep Agent
 
 Multi-tenant budget optimization. Day 1 is auth, workspaces, invites, and row-level security.
 
